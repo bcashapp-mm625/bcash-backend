@@ -6,7 +6,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   // long-poll: يفضل مفتوح لحد 20 ثانية ويرد فورا أول ما توصل رسالة جديدة
   const waitMsgs = async (uid, after, wait) => {
-    const deadline = Date.now() + (wait ? 20000 : 0);
+    const deadline = Date.now() + (wait ? 15000 : 0);
     for (;;) {
       const r = await pool.query('select id, from_admin, body, created_at from support_messages where user_id=$1 and id>$2 order by id limit 200', [uid, after]);
       if (r.rowCount || Date.now() >= deadline) return r.rows;
