@@ -193,6 +193,14 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true, sub_until: r.rows[0].sub_until });
   }));
 
+  app.get('/api/v1/admin/stats', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const t = await pool.query("select count(*)::int total, count(*) filter (where created_at > now()-interval '7 days')::int new7, count(*) filter (where sub_until > now())::int subs, count(*) filter (where blocked)::int blocked from users");
+    const d = await pool.query("select to_char(g::date,'MM-DD') d, count(u.id)::int n from generate_series(now()::date-13, now()::date, interval '1 day') g left join users u on u.created_at::date=g::date group by g order by g");
+    const w = await pool.query("select count(*)::int devices from devices");
+    const tx = await pool.query("select to_char(g::date,'MM-DD') d, count(t.seq)::int n from generate_series(now()::date-13, now()::date, interval '1 day') g left join transactions t on t.ts::date=g::date group by g order by g");
+    res.json({ ...t.rows[0], devices: w.rows[0].devices, users_by_day: d.rows, tx_by_day: tx.rows });
+  }));
+
   // ----- in-app update -----
   app.get('/api/v1/app/version', apiLimiter, wrap(async (req, res) => {
     const a = req.query.app === 'admin' ? 'admin' : 'user';
