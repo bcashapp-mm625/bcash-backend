@@ -113,13 +113,15 @@ app.post('/api/v1/auth/google', authLimiter, async (req, res) => {
 });
 
 app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
+  const id = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  const r = await pool.query('select id, email, pass_hash, blocked from users where lower(email)=$1 or lower(username)=$1', [email]);
-  if (!r.rowCount) return res.status(401).json({ error: 'البريد أو كلمة المرور غلط' });
-  const u = r.rows[0];
-  const ok = await bcrypt.compare(password, u.pass_hash);
-  if (!ok) return res.status(401).json({ error: 'البريد أو كلمة المرور غلط' });
+  const ph = id.replace(/[^\d+]/g, '');
+  const r = await pool.query(
+    "select id, email, pass_hash, blocked from users where lower(email)=$1 or lower(username)=$1 or ($2 <> '' and length($2) >= 8 and phone=$2) limit 5", [id, ph]);
+  if (!r.rowCount) return res.status(401).json({ error: 'البيانات أو كلمة المرور غلط' });
+  let u = null;
+  for (const x of r.rows) { if (await bcrypt.compare(password, x.pass_hash)) { u = x; break; } }
+  if (!u) return res.status(401).json({ error: 'البيانات أو كلمة المرور غلط' });
   if (u.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
   const a = await pool.query('select 1 from admins where user_id=$1', [u.id]);
   res.json({ token: sign(u, a.rowCount > 0), email: u.email, admin: a.rowCount > 0 });
