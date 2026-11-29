@@ -163,6 +163,10 @@ async function ensureAdmin() {
   console.log('admin ready:', email);
 }
 
+require('./routes2')(app, { pool, auth, adminOnly, apiLimiter });
+const path = require('path');
+app.use(express.static(path.join(__dirname, 'public')));
+
 if (process.env.VERCEL) {
   const ready = ensureAdmin().catch(e => console.error('ensureAdmin', e));
   module.exports = (req, res) => ready.then(() => app(req, res));

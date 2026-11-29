@@ -31,3 +31,52 @@ create table if not exists daily_stats (
   expense numeric(14,2) not null default 0,
   primary key (user_id, day)
 );
+
+-- v1.2: multi-number devices, synced transactions, push notifications, in-app updates
+create table if not exists devices (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references users(id) on delete cascade,
+  label     text not null default '',
+  phone     text not null default '',
+  platform  text not null default 'android',
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  unique (user_id, phone, label)
+);
+create index if not exists devices_user_idx on devices (user_id);
+
+create table if not exists transactions (
+  seq       bigserial primary key,
+  user_id   uuid not null references users(id) on delete cascade,
+  cid       text not null,
+  phone     text not null default '',
+  device_id uuid references devices(id) on delete set null,
+  amount    numeric(14,2) not null,
+  kind      text not null check (kind in ('IN','OUT')),
+  party     text not null default '',
+  sender    text not null default '',
+  body      text not null default '',
+  ts        timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (user_id, cid)
+);
+create index if not exists tx_user_phone_ts_idx on transactions (user_id, phone, ts desc);
+create index if not exists tx_user_seq_idx on transactions (user_id, seq);
+
+create table if not exists notifications (
+  id        bigserial primary key,
+  user_id   uuid references users(id) on delete cascade,  -- null = everyone
+  title     text not null,
+  body      text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists notif_user_idx on notifications (user_id, id);
+
+create table if not exists app_versions (
+  app          text primary key,          -- 'user' or 'admin'
+  version_code integer not null,
+  version_name text not null,
+  apk_url      text not null,
+  notes        text not null default '',
+  updated_at   timestamptz not null default now()
+);

@@ -1,0 +1,144 @@
+// v1.2 routes: devices/numbers, transactions sync, feed (push by polling), admin notify, app updates
+module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
+  const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'خطأ في السيرفر' }); });
+  const clean = (s, n) => String(s == null ? '' : s).slice(0, n);
+  const normPhone = s => clean(s, 32).replace(/[^\d+]/g, '');
+
+  // ----- devices / numbers -----
+  app.post('/api/v1/devices', apiLimiter, auth, wrap(async (req, res) => {
+    const label = clean(req.body.label, 60).trim() || 'موبايل';
+    const phone = normPhone(req.body.phone);
+    const platform = clean(req.body.platform, 20) || 'android';
+    const count = await pool.query('select count(*)::int n from devices where user_id=$1', [req.user.sub]);
+    if (count.rows[0].n >= 50) return res.status(400).json({ error: 'وصلت للحد الأقصى من الأرقام (50)' });
+    const r = await pool.query(
+      `insert into devices (user_id,label,phone,platform) values ($1,$2,$3,$4)
+       on conflict (user_id,phone,label) do update set last_seen=now(), platform=excluded.platform
+       returning id,label,phone,platform`, [req.user.sub, label, phone, platform]);
+    res.json(r.rows[0]);
+  }));
+
+  app.get('/api/v1/devices', apiLimiter, auth, wrap(async (req, res) => {
+    const r = await pool.query(
+      `select d.id,d.label,d.phone,d.platform,d.last_seen,
+              coalesce(sum(t.amount) filter (where t.kind='IN'),0) income,
+              coalesce(sum(t.amount) filter (where t.kind='OUT'),0) expense,
+              count(t.seq)::int count
+       from devices d left join transactions t on t.device_id=d.id
+       where d.user_id=$1 group by d.id order by d.created_at`, [req.user.sub]);
+    res.json({ devices: r.rows.map(x => ({ ...x, income: Number(x.income), expense: Number(x.expense) })) });
+  }));
+
+  app.delete('/api/v1/devices/:id', apiLimiter, auth, wrap(async (req, res) => {
+    await pool.query('delete from devices where id=$1 and user_id=$2', [req.params.id, req.user.sub]);
+    res.json({ ok: true });
+  }));
+
+  // ----- transactions -----
+  app.post('/api/v1/transactions', apiLimiter, auth, wrap(async (req, res) => {
+    const items = Array.isArray(req.body.items) ? req.body.items.slice(0, 200) : [];
+    const deviceId = req.body.device_id || null;
+    if (deviceId) {
+      const d = await pool.query('select 1 from devices where id=$1 and user_id=$2', [deviceId, req.user.sub]);
+      if (!d.rowCount) return res.status(400).json({ error: 'الجهاز مش مسجل' });
+    }
+    let added = 0;
+    for (const it of items) {
+      const amount = Number(it.amount);
+      const kind = it.type === 'IN' ? 'IN' : it.type === 'OUT' ? 'OUT' : null;
+      const cid = clean(it.cid, 80);
+      if (!kind || !cid || !Number.isFinite(amount) || amount < 0 || amount > 1e12) continue;
+      const ts = new Date(Number(it.ts) || Date.now());
+      const r = await pool.query(
+        `insert into transactions (user_id,cid,phone,device_id,amount,kind,party,sender,body,ts)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (user_id,cid) do nothing`,
+        [req.user.sub, cid, normPhone(it.phone), deviceId, amount, kind, clean(it.party, 60), clean(it.sender, 60), clean(it.body, 600), ts]);
+      added += r.rowCount;
+    }
+    if (added) {
+      await pool.query(
+        `update users u set income=s.i, expense=s.e, tx_count=s.c, updated_at=now() from
+         (select coalesce(sum(amount) filter (where kind='IN'),0) i, coalesce(sum(amount) filter (where kind='OUT'),0) e, count(*)::int c
+          from transactions where user_id=$1) s where u.id=$1`, [req.user.sub]);
+    }
+    res.json({ ok: true, added });
+  }));
+
+  app.get('/api/v1/transactions', apiLimiter, auth, wrap(async (req, res) => {
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '100', 10) || 100, 1), 500);
+    const phone = req.query.phone ? normPhone(req.query.phone) : null;
+    const before = parseInt(req.query.before || '0', 10) || 0;
+    const params = [req.user.sub];
+    let where = 'user_id=$1';
+    if (phone) { params.push(phone); where += ` and phone=$${params.length}`; }
+    if (before) { params.push(before); where += ` and seq<$${params.length}`; }
+    params.push(limit);
+    const r = await pool.query(
+      `select seq,cid,phone,amount,kind,party,sender,body,ts from transactions where ${where} order by ts desc, seq desc limit $${params.length}`, params);
+    const tot = await pool.query(
+      `select coalesce(sum(amount) filter (where kind='IN'),0) i, coalesce(sum(amount) filter (where kind='OUT'),0) e, count(*)::int c
+       from transactions where user_id=$1 ${phone ? 'and phone=$2' : ''}`, phone ? [req.user.sub, phone] : [req.user.sub]);
+    res.json({
+      income: Number(tot.rows[0].i), expense: Number(tot.rows[0].e), count: tot.rows[0].c,
+      items: r.rows.map(x => ({ ...x, seq: Number(x.seq), amount: Number(x.amount) }))
+    });
+  }));
+
+  // ----- feed: new notifications + new transactions from other devices (polling push) -----
+  app.get('/api/v1/feed', apiLimiter, auth, wrap(async (req, res) => {
+    let afterN = parseInt(req.query.after_n || '-1', 10);
+    let afterT = parseInt(req.query.after_t || '-1', 10);
+    const maxes = await pool.query(
+      `select (select coalesce(max(id),0) from notifications where user_id is null or user_id=$1)::bigint n,
+              (select coalesce(max(seq),0) from transactions where user_id=$1)::bigint t`, [req.user.sub]);
+    const maxN = Number(maxes.rows[0].n), maxT = Number(maxes.rows[0].t);
+    if (afterN < 0 || afterT < 0) return res.json({ notifications: [], transactions: [], last_n: maxN, last_t: maxT });
+    const device = req.query.device_id || null;
+    const n = await pool.query(
+      `select id,title,body,created_at from notifications where (user_id is null or user_id=$1) and id>$2 order by id limit 20`, [req.user.sub, afterN]);
+    const t = await pool.query(
+      `select seq,phone,amount,kind,party,ts from transactions where user_id=$1 and seq>$2 and ($3::uuid is null or device_id is distinct from $3::uuid) order by seq limit 20`,
+      [req.user.sub, afterT, device]);
+    res.json({
+      notifications: n.rows.map(x => ({ ...x, id: Number(x.id) })),
+      transactions: t.rows.map(x => ({ ...x, seq: Number(x.seq), amount: Number(x.amount) })),
+      last_n: n.rows.length ? Number(n.rows[n.rows.length - 1].id) : afterN,
+      last_t: t.rows.length ? Number(t.rows[t.rows.length - 1].seq) : afterT
+    });
+  }));
+
+  // ----- admin: send notifications -----
+  app.post('/api/v1/admin/notify', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const title = clean(req.body.title, 80).trim();
+    const body = clean(req.body.body, 500).trim();
+    if (!title) return res.status(400).json({ error: 'اكتب عنوان الإشعار' });
+    let uid = null;
+    if (req.body.user_id) {
+      const u = await pool.query('select id from users where id=$1', [req.body.user_id]);
+      if (!u.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
+      uid = u.rows[0].id;
+    }
+    const r = await pool.query('insert into notifications (user_id,title,body) values ($1,$2,$3) returning id', [uid, title, body]);
+    res.json({ ok: true, id: Number(r.rows[0].id), to: uid ? 'user' : 'all' });
+  }));
+
+  // ----- in-app update -----
+  app.get('/api/v1/app/version', apiLimiter, wrap(async (req, res) => {
+    const a = req.query.app === 'admin' ? 'admin' : 'user';
+    const r = await pool.query('select version_code,version_name,apk_url,notes from app_versions where app=$1', [a]);
+    if (!r.rowCount) return res.json({ version_code: 0 });
+    res.json(r.rows[0]);
+  }));
+
+  app.put('/api/v1/admin/app-version', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const a = req.body.app === 'admin' ? 'admin' : 'user';
+    const vc = parseInt(req.body.version_code, 10);
+    const url = clean(req.body.apk_url, 500);
+    if (!Number.isFinite(vc) || !/^https:\/\//.test(url)) return res.status(400).json({ error: 'بيانات غير صحيحة' });
+    await pool.query(
+      `insert into app_versions (app,version_code,version_name,apk_url,notes) values ($1,$2,$3,$4,$5)
+       on conflict (app) do update set version_code=$2,version_name=$3,apk_url=$4,notes=$5,updated_at=now()`,
+      [a, vc, clean(req.body.version_name, 20), url, clean(req.body.notes, 500)]);
+    res.json({ ok: true });
+  }));
+};
