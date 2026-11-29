@@ -80,3 +80,7 @@ create table if not exists app_versions (
   notes        text not null default '',
   updated_at   timestamptz not null default now()
 );
+
+-- v1.3: admin-controlled feature flags
+alter table users add column if not exists subs_enabled boolean not null default true;
+alter table users add column if not exists old_enabled boolean not null default true;

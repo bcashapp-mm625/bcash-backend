@@ -35,6 +35,23 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   }));
 
   // ----- transactions -----
+  app.post('/api/v1/transactions/delete', apiLimiter, auth, wrap(async (req, res) => {
+    let n = 0;
+    if (req.body.all === true) {
+      const where = req.body.device_id ? 'user_id=$1 and device_id=$2' : 'user_id=$1';
+      const r = await pool.query('delete from transactions where ' + where, req.body.device_id ? [req.user.sub, req.body.device_id] : [req.user.sub]);
+      n = r.rowCount;
+    } else if (Array.isArray(req.body.cids)) {
+      const r = await pool.query('delete from transactions where user_id=$1 and cid = any($2::text[])', [req.user.sub, req.body.cids.slice(0, 500).map(x => clean(x, 80))]);
+      n = r.rowCount;
+    }
+    await pool.query(
+      `update users u set income=s.i, expense=s.e, tx_count=s.c, updated_at=now() from
+       (select coalesce(sum(amount) filter (where kind='IN'),0) i, coalesce(sum(amount) filter (where kind='OUT'),0) e, count(*)::int c
+        from transactions where user_id=$1) s where u.id=$1`, [req.user.sub]);
+    res.json({ ok: true, deleted: n });
+  }));
+
   app.post('/api/v1/transactions', apiLimiter, auth, wrap(async (req, res) => {
     const items = Array.isArray(req.body.items) ? req.body.items.slice(0, 200) : [];
     const deviceId = req.body.device_id || null;

@@ -94,13 +94,13 @@ app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/v1/me', auth, async (req, res) => {
-  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at from users where id=$1', [req.user.sub]);
+  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.user.sub]);
   if (!r.rowCount) return res.status(404).json({ error: 'الحساب مش موجود' });
   const u = r.rows[0];
   res.json({
     id: u.id, email: u.email,
     income: Number(u.income), expense: Number(u.expense),
-    count: u.tx_count, blocked: u.blocked, created: u.created_at
+    count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled
   });
 });
 
@@ -125,17 +125,17 @@ app.get('/api/v1/admin/users', apiLimiter, auth, adminOnly, async (req, res) => 
   const q = String(req.query.q || '').trim().toLowerCase();
   const r = q
     ? await pool.query(
-        'select id, email, income, expense, tx_count, blocked, created_at from users where lower(email) like $1 order by created_at desc limit $2 offset $3',
+        'select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where lower(email) like $1 order by created_at desc limit $2 offset $3',
         [q + '%', limit, offset])
     : await pool.query(
-        'select id, email, income, expense, tx_count, blocked, created_at from users order by created_at desc limit $1 offset $2',
+        'select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users order by created_at desc limit $1 offset $2',
         [limit, offset]);
   const total = await pool.query('select count(*)::int as n from users');
   res.json({
     total: total.rows[0].n,
     users: r.rows.map(u => ({
       id: u.id, email: u.email, income: Number(u.income), expense: Number(u.expense),
-      count: u.tx_count, blocked: u.blocked, created: u.created_at
+      count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled
     }))
   });
 });
@@ -145,6 +145,15 @@ app.patch('/api/v1/admin/users/:id/blocked', apiLimiter, auth, adminOnly, async 
   const r = await pool.query('update users set blocked=$2, updated_at=now() where id=$1 returning id', [req.params.id, blocked]);
   if (!r.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
   res.json({ ok: true, blocked });
+});
+
+app.patch('/api/v1/admin/users/:id/flags', apiLimiter, auth, adminOnly, async (req, res) => {
+  const b = req.body || {};
+  const r = await pool.query(
+    'update users set subs_enabled=coalesce($2,subs_enabled), old_enabled=coalesce($3,old_enabled), updated_at=now() where id=$1 returning subs_enabled, old_enabled',
+    [req.params.id, typeof b.subs_enabled === 'boolean' ? b.subs_enabled : null, typeof b.old_enabled === 'boolean' ? b.old_enabled : null]);
+  if (!r.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
+  res.json({ ok: true, ...r.rows[0] });
 });
 
 // make an existing account an admin: set ADMIN_EMAIL + ADMIN_PASSWORD and restart
