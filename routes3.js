@@ -3,11 +3,20 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'خطأ في السيرفر' }); });
   const clean = (s, n) => String(s == null ? '' : s).slice(0, n);
 
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // long-poll: يفضل مفتوح لحد 20 ثانية ويرد فورا أول ما توصل رسالة جديدة
+  const waitMsgs = async (uid, after, wait) => {
+    const deadline = Date.now() + (wait ? 20000 : 0);
+    for (;;) {
+      const r = await pool.query('select id, from_admin, body, created_at from support_messages where user_id=$1 and id>$2 order by id limit 200', [uid, after]);
+      if (r.rowCount || Date.now() >= deadline) return r.rows;
+      await sleep(1000);
+    }
+  };
   // user side
   app.get('/api/v1/support/messages', apiLimiter, auth, wrap(async (req, res) => {
     const after = parseInt(req.query.after, 10) || 0;
-    const r = await pool.query('select id, from_admin, body, created_at from support_messages where user_id=$1 and id>$2 order by id limit 200', [req.user.sub, after]);
-    res.json({ messages: r.rows });
+    res.json({ messages: await waitMsgs(req.user.sub, after, req.query.wait === '1') });
   }));
   app.post('/api/v1/support/messages', apiLimiter, auth, wrap(async (req, res) => {
     const body = clean(req.body.body, 2000).trim();
@@ -24,8 +33,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   }));
   app.get('/api/v1/admin/support/:uid', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const after = parseInt(req.query.after, 10) || 0;
-    const r = await pool.query('select id, from_admin, body, created_at from support_messages where user_id=$1 and id>$2 order by id limit 300', [req.params.uid, after]);
-    res.json({ messages: r.rows });
+    res.json({ messages: await waitMsgs(req.params.uid, after, req.query.wait === '1') });
   }));
   app.post('/api/v1/admin/support/:uid', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const body = clean(req.body.body, 2000).trim();
