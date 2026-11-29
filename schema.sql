@@ -132,3 +132,4 @@ create table if not exists app_version_history (
   apk_url text not null, notes text not null default '', created_at timestamptz not null default now()
 );
 alter table plans add column if not exists feature text not null default 'all';
+alter table users add column if not exists sub_features text not null default 'all';

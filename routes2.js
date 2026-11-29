@@ -166,11 +166,11 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   // ----- subscriptions (price/duration management; no payment collection) -----
   const subsOn = async () => (await pool.query("select value from app_settings where key='subscriptions'")).rows[0]?.value === 'on';
   app.get('/api/v1/plans', apiLimiter, wrap(async (req, res) => {
-    const p = await pool.query('select id,days,price,title from plans order by days');
+    const p = await pool.query('select id,days,price,title,feature from plans order by days');
     const st = await pool.query("select key,value from app_settings where key in ('gated','number_limit')");
     const m = Object.fromEntries(st.rows.map(r => [r.key, r.value]));
     const gated = m.gated === undefined ? ['stats', 'subs'] : m.gated.split(',').filter(Boolean);
-    res.json({ enabled: await subsOn(), gated, number_limit: parseInt(m.number_limit || '0', 10) || 0, plans: p.rows.map(x => ({ ...x, price: Number(x.price) })) });
+    res.json({ enabled: await subsOn(), gated, number_limit: parseInt(m.number_limit || '0', 10) || 0, plans: p.rows.map(x => ({ id: x.id, days: x.days, title: x.title, price: Number(x.price), features: (x.feature || 'all').split(',').filter(Boolean) })) });
   }));
   const FEATURES = ['stats', 'subs', 'support', 'export', 'budget'];
   app.put('/api/v1/admin/features', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
@@ -187,7 +187,8 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   app.post('/api/v1/admin/plans', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const days = parseInt(req.body.days, 10), price = Number(req.body.price);
     if (!(days > 0 && days <= 3650) || !(price >= 0) || price > 1e9) return res.status(400).json({ error: 'عدد الأيام أو السعر غير صحيح' });
-    const r = await pool.query('insert into plans (days,price,title) values ($1,$2,$3) returning id', [days, price, clean(req.body.title, 40)]);
+    const feats = (Array.isArray(req.body.features) ? req.body.features : []).filter(x => ['stats','subs','support','export'].includes(x));
+    const r = await pool.query('insert into plans (days,price,title,feature) values ($1,$2,$3,$4) returning id', [days, price, clean(req.body.title, 40), feats.length ? feats.join(',') : 'all']);
     res.json({ ok: true, id: r.rows[0].id });
   }));
   app.delete('/api/v1/admin/plans/:id', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
@@ -195,13 +196,18 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true });
   }));
   app.post('/api/v1/admin/users/:id/subscription', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
-    const days = parseInt(req.body.days, 10);
+    let days = parseInt(req.body.days, 10), feat = 'all';
+    if (req.body.plan_id) {
+      const pl = await pool.query('select days, feature from plans where id=$1', [parseInt(req.body.plan_id, 10) || 0]);
+      if (!pl.rowCount) return res.status(404).json({ error: 'الباقة مش موجودة' });
+      days = pl.rows[0].days; feat = pl.rows[0].feature || 'all';
+    }
     if (!Number.isFinite(days) || days < 0 || days > 3650) return res.status(400).json({ error: 'عدد الأيام غير صحيح' });
     const r = days === 0
-      ? await pool.query('update users set sub_until=null where id=$1 returning sub_until', [req.params.id])
-      : await pool.query("update users set sub_until=greatest(coalesce(sub_until,now()),now()) + ($2 || ' days')::interval where id=$1 returning sub_until", [req.params.id, String(days)]);
+      ? await pool.query("update users set sub_until=null, sub_features='all' where id=$1 returning sub_until, sub_features", [req.params.id])
+      : await pool.query("update users set sub_until=greatest(coalesce(sub_until,now()),now()) + ($2 || ' days')::interval, sub_features=$3 where id=$1 returning sub_until, sub_features", [req.params.id, String(days), feat]);
     if (!r.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
-    res.json({ ok: true, sub_until: r.rows[0].sub_until });
+    res.json({ ok: true, sub_until: r.rows[0].sub_until, features: r.rows[0].sub_features });
   }));
 
   app.get('/api/v1/admin/stats', apiLimiter, auth, adminOnly, wrap(async (req, res) => {

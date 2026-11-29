@@ -130,13 +130,13 @@ app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/v1/me', auth, async (req, res) => {
-  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled, sub_until from users where id=$1', [req.user.sub]);
+  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled, sub_until, sub_features from users where id=$1', [req.user.sub]);
   if (!r.rowCount) return res.status(404).json({ error: 'الحساب مش موجود' });
   const u = r.rows[0];
   res.json({
     id: u.id, email: u.email,
     income: Number(u.income), expense: Number(u.expense),
-    count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled, sub_until: u.sub_until
+    count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled, sub_until: u.sub_until, sub_features: u.sub_features
   });
 });
 
