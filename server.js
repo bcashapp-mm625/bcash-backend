@@ -163,6 +163,11 @@ async function ensureAdmin() {
   console.log('admin ready:', email);
 }
 
-const port = process.env.PORT || 8080;
-app.listen(port, () => console.log('B Cash API on :' + port));
-ensureAdmin().catch(e => console.error('ensureAdmin', e));
+if (process.env.VERCEL) {
+  const ready = ensureAdmin().catch(e => console.error('ensureAdmin', e));
+  module.exports = (req, res) => ready.then(() => app(req, res));
+} else {
+  const port = process.env.PORT || 8080;
+  app.listen(port, () => console.log('B Cash API on :' + port));
+  ensureAdmin().catch(e => console.error('ensureAdmin', e));
+}
