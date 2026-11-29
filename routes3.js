@@ -56,6 +56,22 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true });
   }));
 
+  // user deletes own account and all server-side data (cascade). Password required; google-only accounts confirm by typing the email.
+  app.post('/api/v1/me/delete', apiLimiter, auth, wrap(async (req, res) => {
+    const bcrypt = require('bcryptjs');
+    const a = await pool.query('select 1 from admins where user_id=$1', [req.user.sub]);
+    if (a.rowCount) return res.status(403).json({ error: 'حساب الأدمن مينفعش يتمسح من هنا' });
+    const u = await pool.query('select email, pass_hash, google_sub from users where id=$1', [req.user.sub]);
+    if (!u.rowCount) return res.status(404).json({ error: 'الحساب مش موجود' });
+    const pw = clean(req.body && req.body.password, 200);
+    const em = clean(req.body && req.body.email, 200).toLowerCase();
+    let ok = pw ? await bcrypt.compare(pw, u.rows[0].pass_hash) : false;
+    if (!ok && u.rows[0].google_sub && !pw && em === u.rows[0].email.toLowerCase()) ok = true;
+    if (!ok) return res.status(403).json({ error: 'كلمة السر غلط' });
+    await pool.query('delete from users where id=$1', [req.user.sub]);
+    res.json({ ok: true });
+  }));
+
   // version history
   app.get('/api/v1/admin/app-versions', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const r = await pool.query('select id, app, version_code, version_name, apk_url, notes, created_at from app_version_history order by created_at desc limit 100');
