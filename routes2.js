@@ -214,10 +214,12 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const vc = parseInt(req.body.version_code, 10);
     const url = clean(req.body.apk_url, 500);
     if (!Number.isFinite(vc) || !/^https:\/\//.test(url)) return res.status(400).json({ error: 'بيانات غير صحيحة' });
+    const oldV = await pool.query('select version_code from app_versions where app=$1', [a]);
     await pool.query(
       `insert into app_versions (app,version_code,version_name,apk_url,notes) values ($1,$2,$3,$4,$5)
        on conflict (app) do update set version_code=$2,version_name=$3,apk_url=$4,notes=$5,updated_at=now()`,
       [a, vc, clean(req.body.version_name, 20), url, clean(req.body.notes, 500)]);
+    if (a === 'user' && (!oldV.rowCount || vc > oldV.rows[0].version_code)) await pool.query('insert into notifications (user_id,title,body) values (null,$1,$2)', ['تحديث جديد لـ B Cash ' + clean(req.body.version_name, 20), clean(req.body.notes, 200) || 'افتح التطبيق واضغط تحديث']);
     await pool.query('insert into app_version_history (app,version_code,version_name,apk_url,notes) values ($1,$2,$3,$4,$5)', [a, vc, clean(req.body.version_name, 20), url, clean(req.body.notes, 500)]);
     res.json({ ok: true });
   }));
