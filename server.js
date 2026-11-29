@@ -61,29 +61,61 @@ app.get('/health', async (_req, res) => {
   catch { res.status(500).json({ ok: false }); }
 });
 
+const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID || '73802983175-huocmj9iek9jrlf4i2e7q6b95dlf430h.apps.googleusercontent.com';
+const USER_RE = /^[a-zA-Z0-9_.]{3,24}$/;
+const cl = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+
 app.post('/api/v1/auth/register', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
+  const name = cl(req.body.name, 60);
+  const username = cl(req.body.username, 24) || null;
+  const phone = cl(req.body.phone, 20).replace(/[^\d+]/g, '');
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'بريد إلكتروني غير صحيح' });
   if (password.length < 6) return res.status(400).json({ error: 'كلمة المرور 6 أحرف على الأقل' });
+  if (username && !USER_RE.test(username)) return res.status(400).json({ error: 'اسم المستخدم 3-24 حرف إنجليزي أو أرقام أو _ .' });
   try {
     const hash = await bcrypt.hash(password, 10);
     const r = await pool.query(
-      'insert into users (email, pass_hash) values ($1,$2) returning id, email',
-      [email, hash]
+      'insert into users (email, pass_hash, name, username, phone) values ($1,$2,$3,$4,$5) returning id, email',
+      [email, hash, name, username, phone]
     );
     res.status(201).json({ token: sign(r.rows[0], false), email: r.rows[0].email, admin: false });
   } catch (e) {
-    if (e.code === '23505' || e.code === '23000') return res.status(409).json({ error: 'البريد ده مستخدم بالفعل' });
+    if (e.code === '23505' || e.code === '23000') return res.status(409).json({ error: String(e.constraint || '').includes('username') ? 'اسم المستخدم ده محجوز' : 'البريد ده مستخدم بالفعل' });
     console.error(e);
     res.status(500).json({ error: 'خطأ في السيرفر' });
   }
 });
 
+app.post('/api/v1/auth/google', authLimiter, async (req, res) => {
+  try {
+    const idt = String(req.body.id_token || '');
+    if (!idt) return res.status(400).json({ error: 'توكن ناقص' });
+    const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idt));
+    const g = await r.json();
+    if (!r.ok || g.aud !== GOOGLE_WEB_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(g.iss) || String(g.email_verified) !== 'true' || !g.email)
+      return res.status(401).json({ error: 'تسجيل جوجل فشل' });
+    const email = String(g.email).toLowerCase();
+    let u = await pool.query('select id, email, blocked from users where lower(email)=$1', [email]);
+    if (!u.rowCount) {
+      const hash = await bcrypt.hash(require('crypto').randomBytes(24).toString('hex'), 10);
+      u = await pool.query('insert into users (email, pass_hash, name, google_sub, phone) values ($1,$2,$3,$4,$5) returning id, email, blocked',
+        [email, hash, cl(req.body.name, 60) || cl(g.name, 60), g.sub, cl(req.body.phone, 20).replace(/[^\d+]/g, '')]);
+    } else {
+      await pool.query("update users set google_sub=coalesce(google_sub,$2), name=case when name='' then $3 else name end where id=$1", [u.rows[0].id, g.sub, cl(g.name, 60)]);
+    }
+    const x = u.rows[0];
+    if (x.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
+    const a = await pool.query('select 1 from admins where user_id=$1', [x.id]);
+    res.json({ token: sign(x, a.rowCount > 0), email: x.email, admin: a.rowCount > 0 });
+  } catch (e) { console.error(e); res.status(500).json({ error: 'خطأ في السيرفر' }); }
+});
+
 app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  const r = await pool.query('select id, email, pass_hash, blocked from users where lower(email)=$1', [email]);
+  const r = await pool.query('select id, email, pass_hash, blocked from users where lower(email)=$1 or lower(username)=$1', [email]);
   if (!r.rowCount) return res.status(401).json({ error: 'البريد أو كلمة المرور غلط' });
   const u = r.rows[0];
   const ok = await bcrypt.compare(password, u.pass_hash);
@@ -148,7 +180,7 @@ app.patch('/api/v1/admin/users/:id/blocked', apiLimiter, auth, adminOnly, async 
 });
 
 app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res) => {
-  const u = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.params.id]);
+  const u = await pool.query('select id, email, name, username, phone, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.params.id]);
   if (!u.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
   const d = await pool.query(
     `select d.id,d.label,d.phone,d.platform,d.last_seen,
@@ -156,9 +188,9 @@ app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res)
             coalesce(sum(t.amount) filter (where t.kind='OUT'),0) expense, count(t.seq)::int count
      from devices d left join transactions t on t.device_id=d.id where d.user_id=$1 group by d.id order by d.created_at`, [req.params.id]);
   const x = u.rows[0];
-  res.json({ id: x.id, email: x.email, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
+  res.json({ id: x.id, email: x.email, name: x.name, username: x.username, phone: x.phone, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
     created: x.created_at, subs_enabled: x.subs_enabled, old_enabled: x.old_enabled,
-    devices: d.rows.map(r => ({ ...r, income: Number(r.income), expense: Number(r.expense) })) });
+    devices: await (async () => { const b = await pool.query('select device_id, wallet, amount, ts from wallet_balances where device_id = any($1::uuid[]) order by wallet', [d.rows.map(r => r.id)]); return d.rows.map(r => ({ ...r, income: Number(r.income), expense: Number(r.expense), balances: b.rows.filter(w => w.device_id === r.id).map(w => ({ wallet: w.wallet, amount: Number(w.amount), ts: w.ts })) })); })() });
 });
 
 app.patch('/api/v1/admin/users/:id/flags', apiLimiter, auth, adminOnly, async (req, res) => {

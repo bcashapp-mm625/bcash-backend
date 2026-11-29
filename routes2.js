@@ -18,6 +18,13 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json(r.rows[0]);
   }));
 
+  const balsFor = async (ids) => {
+    if (!ids.length) return {};
+    const r = await pool.query('select device_id, wallet, amount, ts, manual from wallet_balances where device_id = any($1::uuid[]) order by wallet', [ids]);
+    const m = {};
+    for (const x of r.rows) (m[x.device_id] = m[x.device_id] || []).push({ wallet: x.wallet, amount: Number(x.amount), ts: x.ts, manual: x.manual });
+    return m;
+  };
   app.get('/api/v1/devices', apiLimiter, auth, wrap(async (req, res) => {
     const r = await pool.query(
       `select d.id,d.label,d.phone,d.platform,d.last_seen,
@@ -26,7 +33,23 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
               count(t.seq)::int count
        from devices d left join transactions t on t.device_id=d.id
        where d.user_id=$1 group by d.id order by d.created_at`, [req.user.sub]);
-    res.json({ devices: r.rows.map(x => ({ ...x, income: Number(x.income), expense: Number(x.expense) })) });
+    const bm = await balsFor(r.rows.map(x => x.id));
+    res.json({ devices: r.rows.map(x => ({ ...x, income: Number(x.income), expense: Number(x.expense), balances: bm[x.id] || [] })) });
+  }));
+
+  app.post('/api/v1/devices/balance', apiLimiter, auth, wrap(async (req, res) => {
+    const amount = Number(req.body.amount);
+    const wallet = clean(req.body.wallet, 40).trim();
+    if (!wallet || !Number.isFinite(amount) || Math.abs(amount) > 1e12) return res.status(400).json({ error: 'قيمة غير صحيحة' });
+    const d = await pool.query('select 1 from devices where id=$1 and user_id=$2', [req.body.device_id, req.user.sub]);
+    if (!d.rowCount) return res.status(400).json({ error: 'الجهاز مش مسجل' });
+    const ts = new Date(Math.min(Number(req.body.ts) || Date.now(), Date.now() + 60000));
+    const r = await pool.query(
+      `insert into wallet_balances (device_id,wallet,amount,ts,manual) values ($1,$2,$3,$4,$5)
+       on conflict (device_id,wallet) do update set amount=excluded.amount, ts=excluded.ts, manual=excluded.manual, updated_at=now()
+       where wallet_balances.ts <= excluded.ts returning amount`,
+      [req.body.device_id, wallet, amount, ts, !!req.body.manual]);
+    res.json({ ok: true, applied: r.rowCount > 0 });
   }));
 
   app.delete('/api/v1/devices/:id', apiLimiter, auth, wrap(async (req, res) => {

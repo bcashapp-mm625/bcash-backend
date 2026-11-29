@@ -84,3 +84,21 @@ create table if not exists app_versions (
 -- v1.3: admin-controlled feature flags
 alter table users add column if not exists subs_enabled boolean not null default true;
 alter table users add column if not exists old_enabled boolean not null default true;
+
+-- v1.4: per-wallet current balance (latest ts wins, no double add)
+create table if not exists wallet_balances (
+  device_id uuid not null references devices(id) on delete cascade,
+  wallet text not null,
+  amount numeric(18,2) not null,
+  ts timestamptz not null,
+  manual boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (device_id, wallet)
+);
+
+-- v1.4: profile fields + google sign-in
+alter table users add column if not exists name text not null default '';
+alter table users add column if not exists username text;
+alter table users add column if not exists phone text not null default '';
+alter table users add column if not exists google_sub text;
+create unique index if not exists users_username_lower_idx on users (lower(username)) where username is not null;
