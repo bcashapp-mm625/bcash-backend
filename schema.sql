@@ -102,3 +102,14 @@ alter table users add column if not exists username text;
 alter table users add column if not exists phone text not null default '';
 alter table users add column if not exists google_sub text;
 create unique index if not exists users_username_lower_idx on users (lower(username)) where username is not null;
+
+-- v1.5: subscriptions (admin-managed prices; app is free unless enabled)
+create table if not exists app_settings (key text primary key, value text not null);
+create table if not exists plans (
+  id serial primary key,
+  days integer not null check (days > 0 and days <= 3650),
+  price numeric(12,2) not null check (price >= 0),
+  title text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table users add column if not exists sub_until timestamptz;

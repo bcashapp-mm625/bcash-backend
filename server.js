@@ -128,13 +128,13 @@ app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/v1/me', auth, async (req, res) => {
-  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.user.sub]);
+  const r = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled, sub_until from users where id=$1', [req.user.sub]);
   if (!r.rowCount) return res.status(404).json({ error: 'الحساب مش موجود' });
   const u = r.rows[0];
   res.json({
     id: u.id, email: u.email,
     income: Number(u.income), expense: Number(u.expense),
-    count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled
+    count: u.tx_count, blocked: u.blocked, created: u.created_at, subs_enabled: u.subs_enabled, old_enabled: u.old_enabled, sub_until: u.sub_until
   });
 });
 
@@ -182,7 +182,7 @@ app.patch('/api/v1/admin/users/:id/blocked', apiLimiter, auth, adminOnly, async 
 });
 
 app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res) => {
-  const u = await pool.query('select id, email, name, username, phone, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.params.id]);
+  const u = await pool.query('select id, email, name, username, phone, sub_until, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.params.id]);
   if (!u.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
   const d = await pool.query(
     `select d.id,d.label,d.phone,d.platform,d.last_seen,
@@ -190,7 +190,7 @@ app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res)
             coalesce(sum(t.amount) filter (where t.kind='OUT'),0) expense, count(t.seq)::int count
      from devices d left join transactions t on t.device_id=d.id where d.user_id=$1 group by d.id order by d.created_at`, [req.params.id]);
   const x = u.rows[0];
-  res.json({ id: x.id, email: x.email, name: x.name, username: x.username, phone: x.phone, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
+  res.json({ id: x.id, email: x.email, sub_until: x.sub_until, name: x.name, username: x.username, phone: x.phone, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
     created: x.created_at, subs_enabled: x.subs_enabled, old_enabled: x.old_enabled,
     devices: await (async () => { const b = await pool.query('select device_id, wallet, amount, ts from wallet_balances where device_id = any($1::uuid[]) order by wallet', [d.rows.map(r => r.id)]); return d.rows.map(r => ({ ...r, income: Number(r.income), expense: Number(r.expense), balances: b.rows.filter(w => w.device_id === r.id).map(w => ({ wallet: w.wallet, amount: Number(w.amount), ts: w.ts })) })); })() });
 });

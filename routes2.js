@@ -162,6 +162,37 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true, id: Number(r.rows[0].id), to: uid ? 'user' : 'all' });
   }));
 
+
+  // ----- subscriptions (price/duration management; no payment collection) -----
+  const subsOn = async () => (await pool.query("select value from app_settings where key='subscriptions'")).rows[0]?.value === 'on';
+  app.get('/api/v1/plans', apiLimiter, wrap(async (req, res) => {
+    const p = await pool.query('select id,days,price,title from plans order by days');
+    res.json({ enabled: await subsOn(), plans: p.rows.map(x => ({ ...x, price: Number(x.price) })) });
+  }));
+  app.put('/api/v1/admin/subscriptions', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    await pool.query("insert into app_settings (key,value) values ('subscriptions',$1) on conflict (key) do update set value=$1", [req.body.enabled ? 'on' : 'off']);
+    res.json({ ok: true, enabled: !!req.body.enabled });
+  }));
+  app.post('/api/v1/admin/plans', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const days = parseInt(req.body.days, 10), price = Number(req.body.price);
+    if (!(days > 0 && days <= 3650) || !(price >= 0) || price > 1e9) return res.status(400).json({ error: 'عدد الأيام أو السعر غير صحيح' });
+    const r = await pool.query('insert into plans (days,price,title) values ($1,$2,$3) returning id', [days, price, clean(req.body.title, 40)]);
+    res.json({ ok: true, id: r.rows[0].id });
+  }));
+  app.delete('/api/v1/admin/plans/:id', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    await pool.query('delete from plans where id=$1', [parseInt(req.params.id, 10) || 0]);
+    res.json({ ok: true });
+  }));
+  app.post('/api/v1/admin/users/:id/subscription', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const days = parseInt(req.body.days, 10);
+    if (!Number.isFinite(days) || days < 0 || days > 3650) return res.status(400).json({ error: 'عدد الأيام غير صحيح' });
+    const r = days === 0
+      ? await pool.query('update users set sub_until=null where id=$1 returning sub_until', [req.params.id])
+      : await pool.query("update users set sub_until=greatest(coalesce(sub_until,now()),now()) + ($2 || ' days')::interval where id=$1 returning sub_until", [req.params.id, String(days)]);
+    if (!r.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
+    res.json({ ok: true, sub_until: r.rows[0].sub_until });
+  }));
+
   // ----- in-app update -----
   app.get('/api/v1/app/version', apiLimiter, wrap(async (req, res) => {
     const a = req.query.app === 'admin' ? 'admin' : 'user';
