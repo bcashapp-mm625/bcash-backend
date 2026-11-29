@@ -6,7 +6,7 @@
 <title>B Cash</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f1f5f4;color:#12332f}
-header{background:#00796b;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header{background:linear-gradient(135deg,#0b7a55,#16c08a);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header h1{font-size:18px;margin:0;flex:1}button,select,input{font:inherit}
 button{background:#00796b;color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}button.sec{background:#e0efec;color:#00574d}button.red{background:#c62828}
 header button{background:#ffffff30;padding:6px 10px}
@@ -17,13 +17,16 @@ input,select{width:100%;padding:11px;border:1px solid #c5d6d3;border-radius:10px
 .tx small{color:#6b8a85;display:block}.err{color:#c62828;min-height:20px}.hide{display:none}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
 #toast{position:fixed;top:12px;left:12px;right:12px;background:#12332f;color:#fff;border-radius:14px;padding:14px;z-index:99;display:none;box-shadow:0 6px 20px #0006}
+#auth{border-radius:22px;padding:22px;margin-top:24px;box-shadow:0 10px 30px #0b7a5533}#auth h3{margin-top:0;font-size:22px}button{border-radius:14px}.card{border-radius:18px}
+.bal{color:#0b7a55;font-weight:700}
 </style></head><body>
 <div id="toast"></div>
 <header><h1>B Cash</h1><button id="inst" class="hide">تثبيت</button><button id="out" class="hide">خروج</button></header>
 <main>
 <div id="auth" class="card hide">
 <h3 id="at">تسجيل الدخول</h3>
-<input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username">
+<input id="nm" class="rg hide" placeholder="الاسم"><input id="un" class="rg hide" placeholder="اسم المستخدم (إنجليزي)" autocapitalize="none">
+<input id="em" placeholder="البريد أو اسم المستخدم أو الموبايل" autocomplete="username"><input id="ph" class="rg hide" type="tel" placeholder="رقم الموبايل">
 <input id="pw" type="password" placeholder="كلمة المرور" autocomplete="current-password">
 <div class="err" id="ae"></div>
 <div class="row"><button id="go">دخول</button><button class="sec" id="sw">حساب جديد</button></div>
