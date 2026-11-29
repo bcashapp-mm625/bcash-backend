@@ -147,6 +147,20 @@ app.patch('/api/v1/admin/users/:id/blocked', apiLimiter, auth, adminOnly, async 
   res.json({ ok: true, blocked });
 });
 
+app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res) => {
+  const u = await pool.query('select id, email, income, expense, tx_count, blocked, created_at, subs_enabled, old_enabled from users where id=$1', [req.params.id]);
+  if (!u.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
+  const d = await pool.query(
+    `select d.id,d.label,d.phone,d.platform,d.last_seen,
+            coalesce(sum(t.amount) filter (where t.kind='IN'),0) income,
+            coalesce(sum(t.amount) filter (where t.kind='OUT'),0) expense, count(t.seq)::int count
+     from devices d left join transactions t on t.device_id=d.id where d.user_id=$1 group by d.id order by d.created_at`, [req.params.id]);
+  const x = u.rows[0];
+  res.json({ id: x.id, email: x.email, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
+    created: x.created_at, subs_enabled: x.subs_enabled, old_enabled: x.old_enabled,
+    devices: d.rows.map(r => ({ ...r, income: Number(r.income), expense: Number(r.expense) })) });
+});
+
 app.patch('/api/v1/admin/users/:id/flags', apiLimiter, auth, adminOnly, async (req, res) => {
   const b = req.body || {};
   const r = await pool.query(
