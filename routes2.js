@@ -218,6 +218,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
       `insert into app_versions (app,version_code,version_name,apk_url,notes) values ($1,$2,$3,$4,$5)
        on conflict (app) do update set version_code=$2,version_name=$3,apk_url=$4,notes=$5,updated_at=now()`,
       [a, vc, clean(req.body.version_name, 20), url, clean(req.body.notes, 500)]);
+    await pool.query('insert into app_version_history (app,version_code,version_name,apk_url,notes) values ($1,$2,$3,$4,$5)', [a, vc, clean(req.body.version_name, 20), url, clean(req.body.notes, 500)]);
     res.json({ ok: true });
   }));
 };

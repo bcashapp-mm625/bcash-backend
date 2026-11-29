@@ -113,3 +113,22 @@ create table if not exists plans (
   created_at timestamptz not null default now()
 );
 alter table users add column if not exists sub_until timestamptz;
+
+-- v1.6: support chat, banned identities, version history, plan features
+create table if not exists support_messages (
+  id bigserial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  from_admin boolean not null default false,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists support_messages_user_idx on support_messages (user_id, id);
+create table if not exists banned_identities (
+  kind text not null, value text not null, created_at timestamptz not null default now(),
+  primary key (kind, value)
+);
+create table if not exists app_version_history (
+  id serial primary key, app text not null, version_code integer not null, version_name text not null default '',
+  apk_url text not null, notes text not null default '', created_at timestamptz not null default now()
+);
+alter table plans add column if not exists feature text not null default 'all';

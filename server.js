@@ -75,6 +75,8 @@ app.post('/api/v1/auth/register', authLimiter, async (req, res) => {
   if (password.length < 6) return res.status(400).json({ error: 'كلمة المرور 6 أحرف على الأقل' });
   if (username && !USER_RE.test(username)) return res.status(400).json({ error: 'اسم المستخدم 3-24 حرف إنجليزي أو أرقام أو _ .' });
   try {
+    const bn = await pool.query("select 1 from banned_identities where (kind='email' and value=$1) or (kind='phone' and value=$2 and $2<>'')", [email, phone]);
+    if (bn.rowCount) return res.status(403).json({ error: 'الحساب ده محظور' });
     const hash = await bcrypt.hash(password, 10);
     const r = await pool.query(
       'insert into users (email, pass_hash, name, username, phone) values ($1,$2,$3,$4,$5) returning id, email',
@@ -222,6 +224,7 @@ async function ensureAdmin() {
 }
 
 require('./routes2')(app, { pool, auth, adminOnly, apiLimiter });
+require('./routes3')(app, { pool, auth, adminOnly, apiLimiter });
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'public')));
 
