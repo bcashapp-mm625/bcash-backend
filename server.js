@@ -50,10 +50,37 @@ async function auth(req, res, next) {
   }
 }
 
+const T = require('./totp');
+const ADMIN_ALLOW = {
+  support: (m, u) => /\/admin\/support/.test(u) || (m === 'GET' && /\/admin\/(users|stats)/.test(u)),
+  finance: (m, u) => /\/admin\/(plans|subscriptions)/.test(u) || /\/admin\/users\/[^/]+\/subscription/.test(u) || (m === 'GET' && /\/admin\/(users|stats)/.test(u))
+};
 async function adminOnly(req, res, next) {
-  const r = await pool.query('select 1 from admins where user_id=$1', [req.user.sub]);
+  const r = await pool.query('select role, totp_on from admins where user_id=$1', [req.user.sub]);
   if (!r.rowCount) return res.status(403).json({ error: 'الحساب ده مش أدمن' });
+  const { role, totp_on } = r.rows[0];
+  const url = req.originalUrl.split('?')[0];
+  req.adminRole = role;
+  const is2fa = /\/admin\/2fa/.test(url);
+  if (role !== 'super' && !is2fa && !(ADMIN_ALLOW[role] && ADMIN_ALLOW[role](req.method, url))) return res.status(403).json({ error: 'صلاحيتك مش كفاية للإجراء ده' });
+  if (!is2fa && !totp_on) {
+    const m = await pool.query("select v from admin_settings where k='mandatory_2fa'");
+    if (m.rows[0] && m.rows[0].v === '1') return res.status(403).json({ error: 'لازم تفعّل التحقق بخطوتين الأول', need_enroll: true });
+  }
+  if (req.method !== 'GET' || /\/admin\/users\/[0-9a-f-]{36}/.test(url)) {
+    res.on('finish', () => {
+      const meta = Buffer.isBuffer(req.body) ? 'raw ' + req.body.length : JSON.stringify(Object.keys(req.body || {})).slice(0, 300);
+      pool.query('insert into admin_audit (admin_id, admin_email, role, method, path, status, ip, meta) values ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [req.user.sub, req.user.email, role, req.method, url.slice(0, 200), res.statusCode, req.ip, meta]).catch(() => {});
+    });
+  }
   next();
+}
+async function adminLoginGate(userId, req, res) {
+  const a = await pool.query('select totp_on, totp_secret from admins where user_id=$1', [userId]);
+  if (!a.rowCount) return true;
+  if (a.rows[0].totp_on && !T.verify(a.rows[0].totp_secret, req.body.code)) { res.status(401).json({ error: 'مطلوب رمز التحقق بخطوتين', need2fa: true }); return false; }
+  return true;
 }
 
 app.get('/health', async (_req, res) => {
@@ -115,6 +142,7 @@ app.post('/api/v1/auth/google', authLimiter, async (req, res) => {
     const x = u.rows[0];
     if (x.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
     if (hwOf(req)) await pool.query('update users set hw=$2 where id=$1', [x.id, hwOf(req)]);
+    if (!(await adminLoginGate(x.id, req, res))) return;
     const a = await pool.query('select 1 from admins where user_id=$1', [x.id]);
     res.json({ token: sign(x, a.rowCount > 0), email: x.email, admin: a.rowCount > 0 });
   } catch (e) { console.error(e); res.status(500).json({ error: 'خطأ في السيرفر' }); }
@@ -133,6 +161,7 @@ app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
   if (u.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
   if (await hwBanned(hwOf(req))) return res.status(403).json({ error: 'الجهاز ده محظور' });
   if (hwOf(req)) await pool.query('update users set hw=$2 where id=$1', [u.id, hwOf(req)]);
+  if (!(await adminLoginGate(u.id, req, res))) return;
   const a = await pool.query('select 1 from admins where user_id=$1', [u.id]);
   res.json({ token: sign(u, a.rowCount > 0), email: u.email, admin: a.rowCount > 0 });
 });
@@ -233,6 +262,7 @@ async function ensureAdmin() {
 
 require('./routes2')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes3')(app, { pool, auth, adminOnly, apiLimiter });
+require('./routes4')(app, { pool, auth, adminOnly, apiLimiter });
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'public')));
 

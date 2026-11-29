@@ -138,3 +138,22 @@ alter table users add column if not exists hw text not null default '';
 
 create table if not exists apk_files (app text not null, part int not null, data bytea not null, primary key (app, part));
 create table if not exists apk_meta (app text primary key, size bigint not null, parts int not null, md5 text not null, updated_at timestamptz not null default now());
+
+-- v1.21: admin roles, 2FA, audit log
+alter table admins add column if not exists role text not null default 'super';
+alter table admins add column if not exists totp_secret text;
+alter table admins add column if not exists totp_on boolean not null default false;
+create table if not exists admin_audit (
+  id bigserial primary key,
+  ts timestamptz not null default now(),
+  admin_id uuid,
+  admin_email text,
+  role text,
+  method text,
+  path text,
+  status int,
+  ip text,
+  meta text
+);
+create index if not exists admin_audit_ts_idx on admin_audit (ts desc);
+create table if not exists admin_settings (k text primary key, v text not null);
