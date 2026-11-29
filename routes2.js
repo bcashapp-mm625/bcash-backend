@@ -167,7 +167,18 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   const subsOn = async () => (await pool.query("select value from app_settings where key='subscriptions'")).rows[0]?.value === 'on';
   app.get('/api/v1/plans', apiLimiter, wrap(async (req, res) => {
     const p = await pool.query('select id,days,price,title from plans order by days');
-    res.json({ enabled: await subsOn(), plans: p.rows.map(x => ({ ...x, price: Number(x.price) })) });
+    const st = await pool.query("select key,value from app_settings where key in ('gated','number_limit')");
+    const m = Object.fromEntries(st.rows.map(r => [r.key, r.value]));
+    const gated = m.gated === undefined ? ['stats', 'subs'] : m.gated.split(',').filter(Boolean);
+    res.json({ enabled: await subsOn(), gated, number_limit: parseInt(m.number_limit || '0', 10) || 0, plans: p.rows.map(x => ({ ...x, price: Number(x.price) })) });
+  }));
+  const FEATURES = ['stats', 'subs', 'support', 'export', 'budget'];
+  app.put('/api/v1/admin/features', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const g = (Array.isArray(req.body.gated) ? req.body.gated : []).filter(x => FEATURES.includes(x));
+    const lim = Math.max(0, Math.min(1000, parseInt(req.body.number_limit, 10) || 0));
+    await pool.query("insert into app_settings (key,value) values ('gated',$1) on conflict (key) do update set value=$1", [g.join(',')]);
+    await pool.query("insert into app_settings (key,value) values ('number_limit',$1) on conflict (key) do update set value=$1", [String(lim)]);
+    res.json({ ok: true, gated: g, number_limit: lim });
   }));
   app.put('/api/v1/admin/subscriptions', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     await pool.query("insert into app_settings (key,value) values ('subscriptions',$1) on conflict (key) do update set value=$1", [req.body.enabled ? 'on' : 'off']);
