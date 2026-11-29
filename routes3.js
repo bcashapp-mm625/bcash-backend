@@ -45,10 +45,11 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   // delete user (+ optional ban of email/phone so they cannot re-register)
   app.delete('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     if (req.params.id === req.user.sub) return res.status(400).json({ error: 'مينفعش تمسح حسابك' });
-    const u = await pool.query('select email, phone from users where id=$1', [req.params.id]);
+    const u = await pool.query('select email, phone, hw from users where id=$1', [req.params.id]);
     if (!u.rowCount) return res.status(404).json({ error: 'المستخدم مش موجود' });
     if (req.query.ban === '1') {
       await pool.query("insert into banned_identities (kind,value) values ('email',$1) on conflict do nothing", [u.rows[0].email.toLowerCase()]);
+      if (u.rows[0].hw) await pool.query("insert into banned_identities (kind,value) values ('hw',$1) on conflict do nothing", [u.rows[0].hw]);
       if (u.rows[0].phone) await pool.query("insert into banned_identities (kind,value) values ('phone',$1) on conflict do nothing", [u.rows[0].phone]);
     }
     await pool.query('delete from users where id=$1', [req.params.id]);

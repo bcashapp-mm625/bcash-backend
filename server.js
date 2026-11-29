@@ -65,6 +65,9 @@ const GOOGLE_WEB_CLIENT_ID = process.env.GOOGLE_WEB_CLIENT_ID || '73802983175-hu
 const USER_RE = /^[a-zA-Z0-9_.]{3,24}$/;
 const cl = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 
+const hwOf = (req) => cl(req.body && req.body.hw, 64).replace(/[^\w-]/g, '');
+const hwBanned = async (hw) => !!hw && (await pool.query("select 1 from banned_identities where kind='hw' and value=$1", [hw])).rowCount > 0;
+
 app.post('/api/v1/auth/register', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
@@ -75,12 +78,13 @@ app.post('/api/v1/auth/register', authLimiter, async (req, res) => {
   if (password.length < 6) return res.status(400).json({ error: 'كلمة المرور 6 أحرف على الأقل' });
   if (username && !USER_RE.test(username)) return res.status(400).json({ error: 'اسم المستخدم 3-24 حرف إنجليزي أو أرقام أو _ .' });
   try {
+    if (await hwBanned(hwOf(req))) return res.status(403).json({ error: 'الجهاز ده محظور' });
     const bn = await pool.query("select 1 from banned_identities where (kind='email' and value=$1) or (kind='phone' and value=$2 and $2<>'')", [email, phone]);
     if (bn.rowCount) return res.status(403).json({ error: 'الحساب ده محظور' });
     const hash = await bcrypt.hash(password, 10);
     const r = await pool.query(
-      'insert into users (email, pass_hash, name, username, phone) values ($1,$2,$3,$4,$5) returning id, email',
-      [email, hash, name, username, phone]
+      'insert into users (email, pass_hash, name, username, phone, hw) values ($1,$2,$3,$4,$5,$6) returning id, email',
+      [email, hash, name, username, phone, hwOf(req)]
     );
     res.status(201).json({ token: sign(r.rows[0], false), email: r.rows[0].email, admin: false });
   } catch (e) {
@@ -98,6 +102,7 @@ app.post('/api/v1/auth/google', authLimiter, async (req, res) => {
     const g = await r.json();
     if (!r.ok || g.aud !== GOOGLE_WEB_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(g.iss) || String(g.email_verified) !== 'true' || !g.email)
       return res.status(401).json({ error: 'تسجيل جوجل فشل' });
+    if (await hwBanned(hwOf(req))) return res.status(403).json({ error: 'الجهاز ده محظور' });
     const email = String(g.email).toLowerCase();
     let u = await pool.query('select id, email, blocked from users where lower(email)=$1', [email]);
     if (!u.rowCount) {
@@ -109,6 +114,7 @@ app.post('/api/v1/auth/google', authLimiter, async (req, res) => {
     }
     const x = u.rows[0];
     if (x.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
+    if (hwOf(req)) await pool.query('update users set hw=$2 where id=$1', [x.id, hwOf(req)]);
     const a = await pool.query('select 1 from admins where user_id=$1', [x.id]);
     res.json({ token: sign(x, a.rowCount > 0), email: x.email, admin: a.rowCount > 0 });
   } catch (e) { console.error(e); res.status(500).json({ error: 'خطأ في السيرفر' }); }
@@ -125,6 +131,8 @@ app.post('/api/v1/auth/login', authLimiter, async (req, res) => {
   for (const x of r.rows) { if (await bcrypt.compare(password, x.pass_hash)) { u = x; break; } }
   if (!u) return res.status(401).json({ error: 'البيانات أو كلمة المرور غلط' });
   if (u.blocked) return res.status(403).json({ error: 'الحساب موقوف' });
+  if (await hwBanned(hwOf(req))) return res.status(403).json({ error: 'الجهاز ده محظور' });
+  if (hwOf(req)) await pool.query('update users set hw=$2 where id=$1', [u.id, hwOf(req)]);
   const a = await pool.query('select 1 from admins where user_id=$1', [u.id]);
   res.json({ token: sign(u, a.rowCount > 0), email: u.email, admin: a.rowCount > 0 });
 });

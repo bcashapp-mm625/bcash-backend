@@ -133,3 +133,5 @@ create table if not exists app_version_history (
 );
 alter table plans add column if not exists feature text not null default 'all';
 alter table users add column if not exists sub_features text not null default 'all';
+
+alter table users add column if not exists hw text not null default '';
