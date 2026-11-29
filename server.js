@@ -190,7 +190,8 @@ app.get('/api/v1/admin/users/:id', apiLimiter, auth, adminOnly, async (req, res)
             coalesce(sum(t.amount) filter (where t.kind='OUT'),0) expense, count(t.seq)::int count
      from devices d left join transactions t on t.device_id=d.id where d.user_id=$1 group by d.id order by d.created_at`, [req.params.id]);
   const x = u.rows[0];
-  res.json({ id: x.id, email: x.email, sub_until: x.sub_until, name: x.name, username: x.username, phone: x.phone, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
+  const rt = await pool.query('select kind, amount, party, sender, phone, ts from transactions where user_id=$1 order by ts desc limit 40', [req.params.id]);
+  res.json({ recent: rt.rows.map(r => ({ ...r, amount: Number(r.amount) })), id: x.id, email: x.email, sub_until: x.sub_until, name: x.name, username: x.username, phone: x.phone, income: Number(x.income), expense: Number(x.expense), count: x.tx_count, blocked: x.blocked,
     created: x.created_at, subs_enabled: x.subs_enabled, old_enabled: x.old_enabled,
     devices: await (async () => { const b = await pool.query('select device_id, wallet, amount, ts from wallet_balances where device_id = any($1::uuid[]) order by wallet', [d.rows.map(r => r.id)]); return d.rows.map(r => ({ ...r, income: Number(r.income), expense: Number(r.expense), balances: b.rows.filter(w => w.device_id === r.id).map(w => ({ wallet: w.wallet, amount: Number(w.amount), ts: w.ts })) })); })() });
 });
