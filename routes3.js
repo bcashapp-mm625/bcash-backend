@@ -65,4 +65,38 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const r = await pool.query('delete from app_version_history where id=$1', [parseInt(req.params.id, 10) || 0]);
     res.json({ ok: r.rowCount > 0 });
   }));
+
+  // ----- APK مرفوع من تطبيق الأدمن: بيتخزن أجزاء 3MB (حد Vercel 4.5MB للطلب/الرد) -----
+  const crypto = require('crypto');
+  const express = require('express');
+  const rawBody = express.raw({ type: () => true, limit: '4mb' });
+  const okApp = a => (a === 'admin' ? 'admin' : a === 'user' ? 'user' : null);
+  app.post('/api/v1/admin/apk/:app/part', apiLimiter, auth, adminOnly, rawBody, wrap(async (req, res) => {
+    const a = okApp(req.params.app); const part = parseInt(req.query.part, 10); const parts = parseInt(req.query.parts, 10);
+    if (!a || !(part >= 0) || !(parts > 0 && parts <= 40) || part >= parts || !Buffer.isBuffer(req.body) || !req.body.length || req.body.length > 3.5 * 1024 * 1024) return res.status(400).json({ error: 'بيانات الرفع غير صحيحة' });
+    if (part === 0) { await pool.query('delete from apk_files where app=$1', [a]); await pool.query('delete from apk_meta where app=$1', [a]); }
+    await pool.query('insert into apk_files (app,part,data) values ($1,$2,$3) on conflict (app,part) do update set data=$3', [a, part, req.body]);
+    if (part === parts - 1) {
+      const r = await pool.query('select part, data from apk_files where app=$1 order by part', [a]);
+      if (r.rowCount !== parts || r.rows.some((x, i) => x.part !== i)) return res.status(409).json({ error: 'أجزاء ناقصة، أعد الرفع' });
+      const h = crypto.createHash('md5'); let size = 0;
+      r.rows.forEach(x => { h.update(x.data); size += x.data.length; });
+      const md5 = h.digest('hex');
+      await pool.query('insert into apk_meta (app,size,parts,md5) values ($1,$2,$3,$4) on conflict (app) do update set size=$2, parts=$3, md5=$4, updated_at=now()', [a, size, parts, md5]);
+      return res.json({ ok: true, done: true, size, parts, md5 });
+    }
+    res.json({ ok: true, done: false });
+  }));
+  app.get('/api/v1/app/apk/:app/meta', apiLimiter, wrap(async (req, res) => {
+    const a = okApp(req.params.app); if (!a) return res.status(404).json({ error: 'غير موجود' });
+    const r = await pool.query('select size, parts, md5 from apk_meta where app=$1', [a]);
+    if (!r.rowCount) return res.status(404).json({ error: 'مفيش ملف مرفوع' });
+    res.json(r.rows[0]);
+  }));
+  app.get('/api/v1/app/apk/:app/:part', apiLimiter, wrap(async (req, res) => {
+    const a = okApp(req.params.app); const part = parseInt(req.params.part, 10); if (!a || !(part >= 0)) return res.status(404).end();
+    const r = await pool.query('select data from apk_files where app=$1 and part=$2', [a, part]);
+    if (!r.rowCount) return res.status(404).end();
+    res.set('Content-Type', 'application/octet-stream').send(r.rows[0].data);
+  }));
 };

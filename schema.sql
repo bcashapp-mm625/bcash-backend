@@ -135,3 +135,6 @@ alter table plans add column if not exists feature text not null default 'all';
 alter table users add column if not exists sub_features text not null default 'all';
 
 alter table users add column if not exists hw text not null default '';
+
+create table if not exists apk_files (app text not null, part int not null, data bytea not null, primary key (app, part));
+create table if not exists apk_meta (app text primary key, size bigint not null, parts int not null, md5 text not null, updated_at timestamptz not null default now());
