@@ -203,6 +203,7 @@ object Api {
     data class Upd(val code: Int, val name: String, val url: String, val notes: String)
 
     private fun tok(c: Context) = Prefs.token(c) ?: throw Err("مش مسجل دخول")
+    fun raw(c: Context, path: String, method: String, body: JSONObject?): JSONObject = call(c, path, method, body, tok(c))
 
     fun registerDevice(c: Context, label: String, phone: String): String {
         val r = call(c, "/api/v1/devices", "POST", JSONObject().put("label", label).put("phone", phone).put("platform", "android"), tok(c))

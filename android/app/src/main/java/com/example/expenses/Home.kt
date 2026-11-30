@@ -1016,6 +1016,7 @@ private fun SettingsTab(
         BillsCard()
         ToolsCard()
         MoreToolsCard(visible)
+        SmsShareCard()
         CatRulesCard()
         }
             },

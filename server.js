@@ -264,6 +264,7 @@ async function ensureAdmin() {
 require('./routes2')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes3')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes4')(app, { pool, auth, adminOnly, apiLimiter });
+require('./routes5')(app, { pool, auth, adminOnly, apiLimiter });
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'public')));
 
