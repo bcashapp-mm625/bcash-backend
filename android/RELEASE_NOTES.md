@@ -1,4 +1,5 @@
-B Cash 1.72.0 (installs over 1.71.0).
+B Cash 1.73.0 (installs over 1.72.0).
 
-26 new spending insights in the "أعمق" tab: priciest weekday and quietest day, peak hour, weekend share, start vs end of month, biggest expense and income, average and median transaction, activity and no-spend days, longest no-spend streak, top parties by amount and by count, repeat merchants, income vs expense ratio, round-number payments, small purchases total, this week vs last week, 90-day daily average and yearly projection, spending by wallet, days since last income, income sources, spending concentration, three priciest days.
-Three new unit tests. Not tested on a real phone.
+In-app update prompt is back: apps on the new key (1.67.0 and newer) now check the latest GitHub release automatically. Older installs get a one-time note in the app feed explaining the one-time uninstall and reinstall.
+New: financial health score (6 parts plus weakest point), 13 finance calculators (PV, annuity value, NPV, IRR, payback, effective rate, extra-payment savings, perpetuity, real return, weighted average, average buy price, target price, daily to monthly, hours of work for a price).
+Nine new unit tests. Not tested on a real phone.

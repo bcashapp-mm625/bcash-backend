@@ -125,7 +125,7 @@ object Api {
     fun publishedCode(c: Context, app: String): Int = call(c, "/api/v1/app/version?app=$app", "GET", null, null).optInt("version_code", 0)
 
     fun checkUpdate(c: Context, current: Int): Upd? {
-        val r = call(c, "/api/v1/app/version?app=admin", "GET", null, null)
+        val r = call(c, "/api/v1/app/version?app=admin&cur=$current", "GET", null, null)
         val code = r.optInt("version_code", 0)
         return if (code > current) Upd(code, r.optString("version_name"), r.optString("apk_url"), r.optString("notes")) else null
     }

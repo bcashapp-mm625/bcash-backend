@@ -221,11 +221,45 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   }));
 
   // ----- in-app update -----
+  // v1.73: update prompt only for installs signed with the new key (versionCode >= 109, they send ?cur=).
+  // Latest release is read from GitHub (cached 5 min); versionCode = minor + 42 (1.67 -> 109).
+  const REPO = 'bcashapp-mm625/bcash-backend';
+  let ghCache = { at: 0, v: null };
+  async function latestRelease() {
+    if (Date.now() - ghCache.at < 300000) return ghCache.v;
+    try {
+      const r = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { 'User-Agent': 'bcash', Accept: 'application/vnd.github+json' } });
+      if (r.ok) {
+        const j = await r.json(); const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(j.tag_name || '');
+        if (m) {
+          const name = m[1] + '.' + m[2] + '.' + m[3];
+          const base = 'https://github.com/' + REPO + '/releases/download/v' + name + '/BCash-' + name;
+          ghCache = { at: Date.now(), v: { version_code: parseInt(m[2], 10) + 42, version_name: name, user: base + '-user.apk', admin: base + '-admin.apk', notes: String(j.body || '').split('\n').slice(0, 6).join(' ').slice(0, 300) } };
+          return ghCache.v;
+        }
+      }
+    } catch (e) { /* fall back to the stored record */ }
+    ghCache.at = Date.now() - 240000; return ghCache.v;
+  }
+  let noticeDone = false;
+  async function keyChangeNotice() {
+    if (noticeDone) return; noticeDone = true;
+    try {
+      const k = await pool.query("select 1 from admin_settings where k='keychange_notice'");
+      if (k.rowCount) return;
+      await pool.query("insert into admin_settings (k, v) values ('keychange_notice','1') on conflict do nothing");
+      await pool.query('insert into notifications (user_id,title,body) values (null,$1,$2)', ['تحديث مهم لتطبيق B Cash', 'لو نسختك 1.66 أو أقدم: صدّر نسخة احتياطية من الإعدادات، امسح النسخة القديمة وثبّت النسخة الجديدة من صفحة الإصدارات على GitHub. بعد كده التحديثات هتظهر جوه التطبيق تلقائي.']);
+    } catch (e) { noticeDone = false; }
+  }
   app.get('/api/v1/app/version', apiLimiter, wrap(async (req, res) => {
     const a = req.query.app === 'admin' ? 'admin' : 'user';
+    keyChangeNotice();
+    const cur = parseInt(req.query.cur, 10);
+    if (!(cur >= 109)) return res.json({ version_code: 0, legacy: true });
+    const g = await latestRelease();
+    if (g) return res.json({ version_code: g.version_code, version_name: g.version_name, apk_url: a === 'admin' ? g.admin : g.user, notes: g.notes });
     const r = await pool.query('select version_code,version_name,apk_url,notes from app_versions where app=$1', [a]);
-    if (!r.rowCount) return res.json({ version_code: 0 });
-    res.json(r.rows[0]);
+    res.json(r.rowCount ? r.rows[0] : { version_code: 0 });
   }));
 
   app.put('/api/v1/admin/app-version', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
