@@ -302,6 +302,7 @@ object Api {
         val now=android.os.SystemClock.elapsedRealtime()
         if(key==updateKey && now-updateCheckedAt<60_000L)return updateCached
         // Bound failed checks too, so feed refreshes cannot hammer a broken DNS.
+        if(key!=updateKey)updateCached=null
         updateKey=key;updateCheckedAt=now
 
         val r = call(c, "/api/v1/app/version?app=$app&cur=$current", "GET", null, null)
