@@ -49,7 +49,7 @@ fun NumbersDialog(onClose: () -> Unit, onChanged: () -> Unit) {
                                 Text(d.phone.ifBlank { "بدون رقم" }, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text(d.label + (if (d.id == Prefs.deviceId(ctx)) " · الموبايل ده" else ""), fontSize = 11.sp, color = Color(0xFF6B8580))
                             }
-                            TextButton(onClick = { edit = d; adding = false; label = d.label; phone = d.phone }) { Text("تعديل") }
+                            TextButton(enabled = d.id == Prefs.deviceId(ctx), onClick = { edit = d; adding = false; label = d.label; phone = d.phone }) { Text("تعديل") }
                             TextButton(onClick = { delAsk = d }) { Text("حذف", color = Th.c(0xFFE5484D)) }
                         }
                     }

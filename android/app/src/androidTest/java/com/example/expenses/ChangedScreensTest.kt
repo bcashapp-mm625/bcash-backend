@@ -14,6 +14,13 @@ import org.junit.runner.RunWith
 class ChangedScreensTest {
     @Test fun captureActualScreens() {
         val inst=InstrumentationRegistry.getInstrumentation()
+        val ctx=inst.targetContext
+        kotlinx.coroutines.runBlocking {
+            val dao=AppDb.get(ctx).dao();dao.deleteAll()
+            val ts=System.currentTimeMillis()
+            dao.insert(Tx(amount=1297.50,type="IN",party="SYNTHETIC TEST",sender="TEST",body="synthetic receipt",date=ts))
+            dao.insert(Tx(amount=1297.50,type="IN",party="SYNTHETIC TEST",sender="TEST",body="synthetic receipt",date=ts+4000))
+        }
         ActivityScenario.launch(UiSmokeActivity::class.java).use { activity ->
             val scenes=listOf("pairing" to 0,"duplicates" to 1,"numbers" to 2)
             for((name,index) in scenes) {
