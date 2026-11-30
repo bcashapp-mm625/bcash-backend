@@ -21,13 +21,14 @@ import java.util.*
  * stores a local flag. Excluded rows stay in the database and can be restored.
  */
 object DupReview {
+    val tick = mutableStateOf(0)
     private fun sp(c: Context) = c.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE)
     fun excluded(c: Context): Set<Long> = sp(c).getStringSet("x", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
     private fun keptKeys(c: Context): Set<String> = sp(c).getStringSet("k", emptySet())!!
     fun key(a: Tx, b: Tx) = minOf(a.id, b.id).toString() + "-" + maxOf(a.id, b.id)
 
-    @Synchronized fun exclude(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) + id.toString()).apply() }
-    @Synchronized fun restore(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) - id.toString()).apply() }
+    @Synchronized fun exclude(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) + id.toString()).apply(); tick.value++ }
+    @Synchronized fun restore(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) - id.toString()).apply(); tick.value++ }
     @Synchronized fun keepBoth(c: Context, a: Tx, b: Tx) { sp(c).edit().putStringSet("k", HashSet(keptKeys(c)) + key(a, b)).apply() }
 
     /** Rows that count in totals: everything except rows the user explicitly excluded. */
@@ -56,8 +57,10 @@ object SyncStatus {
 }
 
 @Composable
-fun DupReviewCard(raw: List<Tx>, onChanged: () -> Unit) {
+fun DupReviewCard() {
     val ctx = LocalContext.current
+    val raw by remember { AppDb.get(ctx).dao().all() }.collectAsState(initial = emptyList())
+    val onChanged = { }
     var tick by remember { mutableStateOf(0) }
     val pairs = remember(raw, tick) { DupReview.pending(ctx, raw) }
     val done = remember(raw, tick) { DupReview.excludedRows(ctx, raw) }

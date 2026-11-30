@@ -198,8 +198,7 @@ fun Home(onLogout: () -> Unit) {
     val scope = rememberCoroutineScope()
     val dao = remember { AppDb.get(ctx).dao() }
     val rawAll by dao.all().collectAsState(initial = emptyList())
-    var dupTick by remember { mutableStateOf(0) }
-    val realAll = remember(rawAll, dupTick) { DupReview.visible(ctx, rawAll) }
+    val realAll = remember(rawAll, DupReview.tick.value) { DupReview.visible(ctx, rawAll) }
     val localAll = if (Demo.on.value) remember { Demo.sample() } else realAll
     val local = Prefs.localMode(ctx)
     var tab by remember { mutableStateOf((ctx as? android.app.Activity)?.intent?.getStringExtra("tab")?.toIntOrNull()?.coerceIn(0, 4) ?: 0) }
@@ -542,7 +541,7 @@ private fun HomeTab(
                     BillsBanner()
                     CustomizeButton(listOf("تنبيهات", "الأرصدة", "الميزانية", "أهداف ورؤى"), "home")
                     val homeSecs: Map<String, @Composable () -> Unit> = mapOf(
-                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); DupReviewCard(rawAll) { dupTick++ }; ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
+                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); DupReviewCard(); ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
                         "الأرصدة" to hs { Section("الأرصدة", "الرصيد بيتاخد من آخر رسالة رصيد جاية من كل محفظة أضفتها. المحافظ اللي ماضفتهاش مش بتتحسب.") { BalanceCard(local) } },
                         "الميزانية" to hs { Section("الميزانية", "الميزانية بتقارن اللي صرفته الشهر ده بالحد اللي حطيته. الأرقام من عمليات الصرف بس، والتحويلات بين محافظك مش بتتحسب.") { BudgetCard(noInternal(list)); WeeklyBudgetCard(noInternal(list)); CategoryBudgetCard(noInternal(list)) } },
                         "أهداف ورؤى" to hs { Section("أهداف ورؤى", "الأهداف هي مبالغ بتوفرها، والرؤى ملاحظات بتتحسب من عملياتك على جهازك بس.", startOpen = false) { GoalsCard(); InsightsCard(noInternal(list)) } },
