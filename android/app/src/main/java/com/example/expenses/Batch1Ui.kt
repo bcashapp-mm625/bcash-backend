@@ -56,7 +56,7 @@ fun MoreToolsCard() {
 @Composable
 fun MoreToolsDialog(all: List<Tx>, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
-    val names = listOf("📊 تحليلات", "🔎 بحث", "🧮 حاسبات", "📌 متابعة", "📤 تصدير")
+    val names = listOf("📊 تحليلات", "🧠 أعمق", "🛡 نصب", "🔎 بحث", "🧮 حاسبات", "📌 متابعة", "📤 تصدير")
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = Th.bg) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -69,9 +69,11 @@ fun MoreToolsDialog(all: List<Tx>, onClose: () -> Unit) {
                 }
                 when (tab) {
                     0 -> InsightsTab(all)
-                    1 -> SearchTab(all)
-                    2 -> CalcsTab()
-                    3 -> TrackersTab()
+                    1 -> DeeperTab(all)
+                    2 -> ScamTab()
+                    3 -> SearchTab(all)
+                    4 -> CalcsTab()
+                    5 -> TrackersTab(all)
                     else -> ExportTab(all)
                 }
             }
@@ -123,7 +125,7 @@ private fun SearchTab(all: List<Tx>) {
 private fun CalcsTab() {
     var openId by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-        items(B1.calcs) { c ->
+        items(B1.calcs + B2.calcs) { c ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Th.card).padding(12.dp)) {
                 Text(c.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Th.ink, modifier = Modifier.fillMaxWidth().clickable { openId = if (openId == c.id) "" else c.id })
                 if (openId == c.id) CalcForm(c)
@@ -147,11 +149,11 @@ private fun CalcForm(c: B1.Calc) {
 }
 
 @Composable
-private fun TrackersTab() {
+private fun TrackersTab(allTx: List<Tx> = emptyList()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         var which by remember { mutableStateOf(0) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("الأقساط", "أمنيات", "صافي ثروتي").forEachIndexed { i, n ->
+            listOf("الأقساط", "أمنيات", "صافي ثروتي", "دين الأصحاب", "حدود المحافظ").forEachIndexed { i, n ->
                 FilterChip(selected = which == i, onClick = { which = i }, label = { Text(n) })
             }
         }
@@ -164,6 +166,10 @@ private fun TrackersTab() {
             }
             1 -> ListTracker("wish", "الأمنيات", listOf("الحاجة", "السعر")) { rows ->
                 "إجمالي الأمنيات ${B1.f(rows.sumOf { b1Num(it.getOrElse(1) { "" }) ?: 0.0 })} ج"
+            }
+            3 -> ListTracker("ledger", "دفتر ديون الأصحاب", listOf("الاسم", "المبلغ", "ليا / عليا")) { rows -> B2.ledger(rows) }
+            4 -> ListTracker("wlim", "حد شهري لكل محفظة", listOf("اسم المحفظة (زي ما بتظهر)", "الحد الشهري")) { rows ->
+                B2.walletLimits(allTx, System.currentTimeMillis(), rows.mapNotNull { r -> (b1Num(r.getOrElse(1) { "" }))?.let { r[0].trim() to it } }.toMap())
             }
             else -> ListTracker("nw", "صافي الثروة", listOf("البند", "المبلغ", "نوع (أصل/التزام)")) { rows ->
                 val a = rows.filter { !it.getOrElse(2) { "" }.contains("التزام") }.sumOf { b1Num(it.getOrElse(1) { "" }) ?: 0.0 }
@@ -223,4 +229,66 @@ fun b1ShareFile(c: Context, ext: String, mime: String, text: String) {
     val uri = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", file)
     val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime).putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     c.startActivity(android.content.Intent.createChooser(i, "تصدير").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+@Composable
+private fun DeeperTab(all: List<Tx>) {
+    val ctx = LocalContext.current
+    var day by remember { mutableStateOf((ctx.getSharedPreferences("bcash", Context.MODE_PRIVATE).getInt("cycle_day", 1)).toString()) }
+    val now = System.currentTimeMillis()
+    val d = day.toIntOrNull() ?: 1
+    val list = remember(all.size, day) {
+        B2.cycleSummary(all, now, d) + B2.deeper(all, now, { t -> TxMeta.tags(ctx, t) }, runCatching { detectSubs(all) }.getOrDefault(emptyList())) + listOf(B1.Insight("ملخص أسبوعي للمشاركة", B2.digest(all, now)))
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+        item {
+            OutlinedTextField(day, { day = it.filter { c -> c.isDigit() }.take(2); day.toIntOrNull()?.let { v -> if (v in 1..28) ctx.getSharedPreferences("bcash", Context.MODE_PRIVATE).edit().putInt("cycle_day", v).apply() } },
+                label = { Text("يوم نزول المرتب (١ إلى ٢٨)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        items(list) { i ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Th.card).padding(12.dp)) {
+                Text(i.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Th.ink)
+                Spacer(Modifier.height(4.dp))
+                Text(i.text, fontSize = 13.sp, color = Th.muted)
+            }
+        }
+        item { Button(onClick = { runCatching { b1ShareFile(ctx, "txt", "text/plain", B2.digest(all, now)) } }) { Text("📤 شارك الملخص الأسبوعي") } }
+    }
+}
+
+@Composable
+private fun ScamTab() {
+    val ctx = LocalContext.current
+    var txt by remember { mutableStateOf("") }
+    var scan by remember { mutableStateOf(listOf<Pair<String, B2.ScamResult>>()) }
+    var scanned by remember { mutableStateOf(false) }
+    val res = remember(txt) { if (txt.isBlank()) null else B2.scam(txt) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
+        item {
+            Text("الصق أي رسالة تشك فيها. الفحص بيتم على تليفونك ومفيش حاجة بتتبعت.", fontSize = 12.sp, color = Th.muted)
+            OutlinedTextField(txt, { txt = it }, label = { Text("نص الرسالة") }, modifier = Modifier.fillMaxWidth())
+            if (res != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Th.card).padding(12.dp)) {
+                Text("${res.level} (${res.score}/100)", fontWeight = FontWeight.Bold, color = Th.ink)
+                res.reasons.forEach { Text("• $it", fontSize = 12.sp, color = Th.muted) }
+                if (res.reasons.isEmpty()) Text("مفيش علامات نصب واضحة، بس خليك حذر دايمًا.", fontSize = 12.sp, color = Th.muted)
+            }
+            Button(onClick = {
+                scan = runCatching {
+                    val l = ArrayList<Pair<String, B2.ScamResult>>()
+                    ctx.contentResolver.query(android.net.Uri.parse("content://sms/inbox"), arrayOf("address", "body"), null, null, "date DESC")?.use {
+                        var n = 0
+                        while (it.moveToNext() && n < 400) { n++; val a = it.getString(0) ?: ""; val b = it.getString(1) ?: ""; val r = B2.scam(b); if (r.score >= 30) l.add(a to r) }
+                    }
+                    l.toList()
+                }.getOrDefault(emptyList()); scanned = true
+            }, modifier = Modifier.padding(top = 8.dp)) { Text("🔎 افحص آخر ٤٠٠ رسالة عندي") }
+            if (scanned) Text(if (scan.isEmpty()) "مفيش رسائل مشبوهة" else "${scan.size} رسالة مشبوهة:", fontWeight = FontWeight.Bold, color = Th.ink)
+        }
+        items(scan) { (a, r) ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Th.card).padding(10.dp)) {
+                Text("$a: ${r.level} (${r.score})", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Th.ink)
+                Text(r.reasons.joinToString("، "), fontSize = 12.sp, color = Th.muted)
+            }
+        }
+    }
 }
