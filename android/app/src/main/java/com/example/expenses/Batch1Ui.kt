@@ -36,7 +36,9 @@ object B1Store {
 fun b1Num(s: String): Double? = B1.norm(s).replace("٫", ".").replace(",", ".").trim().toDoubleOrNull()
 
 @Composable
-fun MoreToolsCard(all: List<Tx>) {
+fun MoreToolsCard() {
+    val ctx0 = LocalContext.current
+    val all by remember { AppDb.get(ctx0).dao().all() }.collectAsState(initial = emptyList())
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Th.card)
@@ -207,7 +209,7 @@ private fun ExportTab(all: List<Tx>) {
             msg = runCatching { b1ShareFile(ctx, "json", "application/json", B1.exportJson(all)); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
         }) { Text("📤 تصدير JSON كامل") }
         Button(onClick = {
-            msg = runCatching { Reports.share(ctx, all); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
+            msg = runCatching { Export.share(ctx, all); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
         }) { Text("📤 تصدير CSV (يفتح في Excel)") }
         if (msg.isNotBlank()) Text(msg, color = Th.ink)
         Text("للنسخة المشفرة بكلمة سر: من إعدادات الأمان في الشاشة الرئيسية.", color = Th.muted, fontSize = 12.sp)
