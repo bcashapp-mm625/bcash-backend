@@ -224,6 +224,8 @@ private fun ExportTab(all: List<Tx>) {
         Button(onClick = {
             msg = runCatching { Export.share(ctx, all); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
         }) { Text("📤 تصدير CSV (يفتح في Excel)") }
+        var dg by remember { mutableStateOf(Digest.enabled(ctx)) }
+        OutlinedButton(onClick = { dg = !dg; Digest.setEnabled(ctx, dg) }) { Text(if (dg) "📊 ملخص اليوم بالليل: شغال (اضغط للإيقاف)" else "📊 ملخص اليوم بالليل: واقف (اضغط للتشغيل)") }
         if (msg.isNotBlank()) Text(msg, color = Th.ink)
         Text("للنسخة المشفرة بكلمة سر: من إعدادات الأمان في الشاشة الرئيسية.", color = Th.muted, fontSize = 12.sp)
     }

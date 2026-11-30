@@ -27,7 +27,7 @@ class SmsReceiver : BroadcastReceiver() {
                     val sign = if (t.type == "IN") "+" else "-"
                     val label = "%.2f ج.م $sign".format(t.amount)
                     Notify.tx(c, t)
-                    runCatching { BudgetAlert.check(c) }
+                    runCatching { BudgetAlert.check(c); Digest.maybe(c) }
                     Bubble.show(c, "B Cash: $label", t.type == "IN")
                     runCatching {
                         val d = AppDb.get(c).dao()

@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.ensure(this)
-        Thread { runCatching { kotlinx.coroutines.runBlocking { Importer.rescan(applicationContext) } } }.start()
+        Thread { runCatching { kotlinx.coroutines.runBlocking { Importer.rescan(applicationContext); Digest.maybe(applicationContext) } } }.start()
         AppLock.onStart(this, true)
         CatRules.load(this)
         CrashLog.install(this)
