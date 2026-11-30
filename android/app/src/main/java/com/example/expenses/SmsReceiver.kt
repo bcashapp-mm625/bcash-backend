@@ -18,7 +18,8 @@ class SmsReceiver : BroadcastReceiver() {
         RemoteRules.load(c)
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val t = Importer.save(c, sender, body, System.currentTimeMillis())
+                val sourceTime = msgs.firstOrNull()?.timestampMillis?.takeIf { it > 0 } ?: System.currentTimeMillis()
+                val t = Importer.save(c, sender, body, sourceTime)
                 runCatching { SmsShare.onNew(c, sender, body, System.currentTimeMillis()) }
                 if (Parser.parseBalance(body) != null) BalanceWidget.refresh(c)
                 if (Parser.parseBalance(body) != null) c.sendBroadcast(Intent("com.bcash.REFRESH").setPackage(c.packageName))

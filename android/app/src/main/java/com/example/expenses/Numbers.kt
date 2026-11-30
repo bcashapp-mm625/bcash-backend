@@ -30,6 +30,8 @@ fun NumbersDialog(onClose: () -> Unit, onChanged: () -> Unit) {
     var edit by remember { mutableStateOf<Api.Dev?>(null) }   // null + adding=true => إضافة
     var adding by remember { mutableStateOf(false) }
     var delAsk by remember { mutableStateOf<Api.Dev?>(null) }
+    var pairing by remember { mutableStateOf(false) }
+    if (pairing) PairDialog { pairing=false }
     var label by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     LaunchedEffect(tick) { runCatching { withContext(Dispatchers.IO) { Api.devices(ctx) } }.onSuccess { list = it; msg = "" }.onFailure { msg = "مفيش اتصال بالسيرفر" } }
@@ -54,12 +56,12 @@ fun NumbersDialog(onClose: () -> Unit, onChanged: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { adding = true; edit = null; label = ""; phone = "" }) { Text("➕ إضافة رقم") } },
+        confirmButton = { TextButton(onClick = { pairing=true }) { Text("ربط جهاز · أكواد التحقق") } },
         dismissButton = { TextButton(onClick = onClose) { Text("إغلاق") } }
     )
     if (adding || edit != null) AlertDialog(
         onDismissRequest = { adding = false; edit = null },
-        title = { Text(if (edit != null) "تعديل الرقم" else "إضافة رقم") },
+        title = { Text(if (edit != null) "تعديل بيانات غير موثقة" else "إضافة رقم") },
         text = { Column {
             OutlinedTextField(label, { label = it }, label = { Text("الاسم (مثال: فودافون كاش)") }, singleLine = true)
             OutlinedTextField(phone, { phone = it }, label = { Text("الرقم (مثال 01012345678)") }, singleLine = true)

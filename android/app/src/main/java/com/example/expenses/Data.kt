@@ -55,8 +55,8 @@ object Importer {
     }
 
     private val saveLock = kotlinx.coroutines.sync.Mutex()
-    /** نفس الرسالة (المرسل + النص) في نطاق ١٠ دقايق تتحسب مرة واحدة، سواء جت من المستقبل اللحظي أو من استيراد الصندوق. */
-    const val DUP_WINDOW_MS = 10 * 60_000L
+    /** Same source timestamp, sender and body only. Distinct timestamps are distinct messages. */
+    const val DUP_WINDOW_MS = 0L
 
     suspend fun save(c: Context, sender: String, body: String, date: Long): Tx? = saveLock.withLock {
         if (AppDb.get(c).dao().nearSame(sender, body, date - DUP_WINDOW_MS, date + DUP_WINDOW_MS) > 0) return@withLock null
@@ -65,13 +65,9 @@ object Importer {
 
     /** يمسح التكرار الموجود (مرة لكل نسخة) ويسيب الأقدم. */
     suspend fun dedupeExisting(c: Context): Int {
-        val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
-        if (sp.getInt("dedupe_ver", 0) >= 1) return 0
-        val dao = AppDb.get(c).dao()
-        val ids = Dedup.duplicateIds(dao.snapshot(), DUP_WINDOW_MS)
-        if (ids.isNotEmpty()) dao.deleteIds(ids)
-        sp.edit().putInt("dedupe_ver", 1).apply()
-        return ids.size
+        // Ambiguous historical matches are never deleted automatically.
+        // Only identical source timestamp/sender/body are rejected at insert.
+        return 0
     }
 
     private suspend fun saveInner(c: Context, sender: String, body: String, date: Long): Tx? {

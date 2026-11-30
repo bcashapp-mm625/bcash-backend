@@ -1,4 +1,7 @@
-B Cash 1.83.0 (installs over 1.82.0, shows as an in-app update on 1.73.0 and newer).
+B Cash 1.84.0, build 126. Supersedes withdrawn builds 1.82.0 and 1.83.0. Install over 1.81.0 or later, same signing key.
 
-Network resilience: when the internet or DNS drops for a moment (error "Unable to resolve host"), the app retries 3 times (after 1.5 and 4 seconds) before giving up, and the message is now clear: your data is saved on the phone, sync retries on its own, and the tip to set Private DNS to dns.google or switch network. Timeouts and refused connections also get clear messages.
-Four new unit tests for the messages and backoff. Not tested on a real phone or on a network that blocks vercel.app.
+Duplicate protection now uses the original SMS timestamp, sender and text, so receiver and inbox scanning use the same identity. Separate identical transfers with different timestamps stay separate. No ambiguous historical records are automatically deleted. Tools > Export > Review similar transactions lets you inspect possible matches and explicitly remove a chosen copy, with a private local recovery backup saved first. It cannot recover data deleted by older builds. Server deletion failures are shown rather than claimed successful.
+
+Numbers > Device pairing / verification codes: enable each phone under the same account, refresh, request the other device, then refresh there and explicitly show a one-use code. Enter it on the requesting phone within 5 minutes. Five attempts maximum. Installation credentials are encrypted using Android Keystore; only hashes are stored on the server. No SMS sending or bank OTP collection. This approves access to another app installation, NOT SIM or phone number ownership. Manual refresh, not push; both phones need internet. Existing number metadata remains unverified.
+
+Includes DNS/connect retry and clearer network errors. Real-phone, visual UI, Keystore and two-device end-to-end testing remain unverified. Synthetic server integration tests cover account isolation, device credentials, expiry, attempt limits and one-time consumption.
