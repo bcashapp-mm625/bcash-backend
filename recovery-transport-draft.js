@@ -2,7 +2,7 @@
 // Setup accepts a verifier computed on the phone, never the recovery secret.
 const crypto=require('crypto');
 const validVerifier=v=>v&&/^[0-9a-f]{32}$/.test(v.salt)&&/^[0-9a-f]{64}$/.test(v.digest);
-function recoveryTransportDraft({store,recovery,identifyInstallation}) {
+function recoveryTransportDraft({store,recovery,identifyInstallation,freshAuth}) {
  return {
   async setup(req){
    if(!req.secure)throw Error('https_required');
@@ -18,8 +18,10 @@ function recoveryTransportDraft({store,recovery,identifyInstallation}) {
    });
   },
   async recover(req){
-   if(!req.secure||!req.auth?.freshPasswordOrGoogleLogin)throw Error('fresh_login_required');
-   return recovery.recover({user:req.user.sub,validAccountLogin:true,secret:req.body.recovery_secret,replacementInstallation:req.auth.newInstallation,now:Date.now()});
+   if(!req.secure||!freshAuth)throw Error('fresh_login_required');
+   const proof=freshAuth.verify({token:req.body.reauth_proof,user:req.user.sub});
+   // DB store must atomically consume proof nonce and recovery verifier.
+   return recovery.recover({user:req.user.sub,validAccountLogin:true,secret:req.body.recovery_secret,replacementInstallation:proof.installation,proofNonce:proof.nonce,now:Date.now()});
   }
  };
 }

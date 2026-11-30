@@ -37,9 +37,9 @@ class RecoveryDraft {
       return {generation:row.recoveryGeneration};
     });
   }
-  async recover({user,validAccountLogin,secret,replacementInstallation,now}) {
+  async recover({user,validAccountLogin,secret,replacementInstallation,proofNonce,now}) {
     if(!validAccountLogin||!replacementInstallation)throw Error('account login and replacement device required');
-    return this.store.lock(user,async row=>{
+    return this.store.lock(user,async (row,transaction)=>{
       if(!row.protected||!row.recovery)return {ok:false};
       // Counts persisted under the same lock, not an in-memory per-process limiter.
       if(row.lockedUntil && row.lockedUntil>now)return {ok:false,locked:true};
@@ -48,6 +48,7 @@ class RecoveryDraft {
         if(row.failures>=5){row.lockedUntil=now+30*60_000;row.failures=0;}
         return {ok:false};
       }
+      if(proofNonce && (!transaction || !await transaction.consumeProof(proofNonce,replacementInstallation,now)))return {ok:false};
       // The recovery verifier is consumed atomically with all revocations.
       row.recovery=null;row.failures=0;row.lockedUntil=0;
       row.credentialEpoch=(row.credentialEpoch||0)+1;
