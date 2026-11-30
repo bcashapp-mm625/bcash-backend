@@ -1017,6 +1017,7 @@ private fun SettingsTab(
         ToolsCard()
         MoreToolsCard()
         SmsShareCard()
+        NewsAndReportCard()
         CatRulesCard()
         }
             },
