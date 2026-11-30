@@ -153,7 +153,7 @@ private fun TrackersTab(allTx: List<Tx> = emptyList()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         var which by remember { mutableStateOf(0) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("الأقساط", "أمنيات", "صافي ثروتي", "دين الأصحاب", "حدود المحافظ").forEachIndexed { i, n ->
+            listOf("الأقساط", "أمنيات", "صافي ثروتي", "دين الأصحاب", "حدود المحافظ", "حدود الجهات", "أهدافي", "فواتير", "قايمة مشتريات", "سجل أسعار", "دخل متوقع", "سجل بنزين").forEachIndexed { i, n ->
                 FilterChip(selected = which == i, onClick = { which = i }, label = { Text(n) })
             }
         }
@@ -171,6 +171,13 @@ private fun TrackersTab(allTx: List<Tx> = emptyList()) {
             4 -> ListTracker("wlim", "حد شهري لكل محفظة", listOf("اسم المحفظة (زي ما بتظهر)", "الحد الشهري")) { rows ->
                 B2.walletLimits(allTx, System.currentTimeMillis(), rows.mapNotNull { r -> (b1Num(r.getOrElse(1) { "" }))?.let { r[0].trim() to it } }.toMap())
             }
+            5 -> ListTracker("mbud", "حد شهري لكل جهة", listOf("اسم الجهة (محل/تطبيق)", "الحد الشهري")) { rows -> B8.merchantBudgets(allTx, System.currentTimeMillis(), rows) }
+            6 -> ListTracker("goals2", "أهدافي", listOf("الهدف", "المطلوب", "اللي جمعته")) { rows -> B8.goals(rows) }
+            7 -> ListTracker("bills2", "فواتيري", listOf("الفاتورة", "المبلغ", "يوم الاستحقاق (١-٢٨)")) { rows -> B8.bills(rows, System.currentTimeMillis()) }
+            8 -> ListTracker("shop2", "قايمة مشتريات", listOf("الصنف", "السعر", "العدد")) { rows -> B8.shopping(rows) }
+            9 -> ListTracker("price2", "سجل أسعار", listOf("الصنف", "السعر")) { rows -> B8.priceLog(rows) }
+            10 -> ListTracker("inc2", "دخل متوقع", listOf("المصدر", "القيمة الشهرية")) { rows -> B8.expectedIncome(rows, allTx, System.currentTimeMillis()) }
+            11 -> ListTracker("car2", "سجل بنزين", listOf("تسمية", "كم من آخر مرة", "لترات", "التكلفة")) { rows -> B8.carLog(rows) }
             else -> ListTracker("nw", "صافي الثروة", listOf("البند", "المبلغ", "نوع (أصل/التزام)")) { rows ->
                 val a = rows.filter { !it.getOrElse(2) { "" }.contains("التزام") }.sumOf { b1Num(it.getOrElse(1) { "" }) ?: 0.0 }
                 val l = rows.filter { it.getOrElse(2) { "" }.contains("التزام") }.sumOf { b1Num(it.getOrElse(1) { "" }) ?: 0.0 }
