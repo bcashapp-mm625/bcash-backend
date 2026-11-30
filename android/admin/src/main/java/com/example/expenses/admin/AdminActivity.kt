@@ -177,7 +177,7 @@ fun Dashboard(onLogout: () -> Unit) {
                 confirmButton = { TextButton(onClick = { detail = null; reload() }) { Text("إغلاق") } }
             )
         }
-        AdminToolsCard()
+        AdminToolsCard(onLogout)
         Text("المستخدمين: ${users.size}   |   المحظورين: ${users.count { it.blocked }}   |   العمليات: ${users.sumOf { it.count }}")
         TextButton(enabled = !busy, onClick = { reload() }) { Text(if (busy) "..." else "تحديث") }
         if (msg.isNotEmpty()) Text(msg, color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)

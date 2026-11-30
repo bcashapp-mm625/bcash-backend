@@ -250,6 +250,7 @@ async function ensureAdmin() {
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   const pass = process.env.ADMIN_PASSWORD || '';
   if (!email || pass.length < 6) return;
+  try { const l = await pool.query('select 1 from admin_account_lock limit 1'); if (l.rowCount) { console.log('admin managed in-app, env ignored'); return; } } catch (e) { /* table not created yet */ }
   const hash = await bcrypt.hash(pass, 10);
   const r = await pool.query(
     `insert into users (email, pass_hash) values ($1,$2)
@@ -265,6 +266,7 @@ require('./routes2')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes3')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes4')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes5')(app, { pool, auth, adminOnly, apiLimiter });
+require('./routes6')(app, { pool, auth, adminOnly, apiLimiter });
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'public')));
 

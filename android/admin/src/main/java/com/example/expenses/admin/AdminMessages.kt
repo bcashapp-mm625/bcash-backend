@@ -28,7 +28,7 @@ import java.util.Locale
 data class SmsRow(val id: Long, val user: String, val sender: String, val category: String, val body: String, val ts: String)
 
 @Composable
-fun AdminToolsCard() {
+fun AdminToolsCard(onLogout: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable { open = true }.padding(14.dp)) {
         Column(Modifier.weight(1f)) {
@@ -45,14 +45,15 @@ fun AdminToolsCard() {
                     TextButton(onClick = { open = false }) { Text("إغلاق") }
                 }
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
-                    listOf("الرسائل", "إحصائيات", "الأعلام", "إعلانات", "بلاغات").forEachIndexed { i, n -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(n) }) }
+                    listOf("الرسائل", "إحصائيات", "الأعلام", "إعلانات", "بلاغات", "الحساب").forEachIndexed { i, n -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(n) }) }
                 }
                 when (tab) {
                     0 -> MessagesTab()
                     1 -> StatsTab()
                     2 -> FlagsTab()
                     3 -> AnnTab()
-                    else -> BugsTab()
+                    4 -> BugsTab()
+                    else -> AccountTab(onLogout)
                 }
             }
         }
