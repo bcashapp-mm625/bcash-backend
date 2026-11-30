@@ -209,7 +209,7 @@ fun Home(onLogout: () -> Unit) {
     var smsDenied by remember { mutableStateOf(false) }
     var filterPhone by remember { mutableStateOf("") }
     var devs by remember { mutableStateOf(listOf<Api.Dev>()) }
-    var others by remember { mutableStateOf(listOf<Tx>()) }
+    var others by remember { mutableStateOf(listOf<Api.RTx>()) }
     var upd by remember { mutableStateOf<Api.Upd?>(null) }
     var phoneDlg by remember { mutableStateOf(false) }
     var phoneTxt by remember { mutableStateOf(Prefs.phone(ctx)) }
@@ -232,7 +232,7 @@ fun Home(onLogout: () -> Unit) {
     }
     val ownPhone = Prefs.phone(ctx)
 
-    val merged = remember(localAll, others) { (localAll + others).sortedByDescending { it.date } }
+    val merged = remember(localAll, others) { SourceMerge.merge(localAll, others) }
     val addedW = Wallets.added(ctx)
     val inScope = merged.filter { t ->
         (showOld && oldAllowed || t.date >= installTs) &&
@@ -258,7 +258,6 @@ fun Home(onLogout: () -> Unit) {
                 runCatching {
                     val r = Api.remoteTx(ctx, null)
                     others = r.first.filter { it.phone.isNotBlank() && it.phone != ownPhone }
-                        .map { Tx(-it.seq - 1, it.amount, it.type, it.party, it.sender, "", it.ts, it.phone) }
                 }
                 runCatching { Api.me(ctx) }
             }

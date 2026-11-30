@@ -216,7 +216,7 @@ object Api {
 
     // ---------- v1.2: numbers, transactions, feed, update ----------
     data class Dev(val id: String, val label: String, val phone: String, val count: Int, val income: Double, val expense: Double, val balances: List<Triple<String, Double, Long>> = emptyList())
-    data class RTx(val seq: Long, val phone: String, val amount: Double, val type: String, val party: String, val sender: String, val ts: Long)
+    data class RTx(val seq: Long, val phone: String, val amount: Double, val type: String, val party: String, val sender: String, val ts: Long, val cid: String = "")
     data class Feed(val notes: List<Pair<String, String>>, val txs: List<RTx>, val lastN: Long, val lastT: Long)
     data class Upd(val code: Int, val name: String, val url: String, val notes: String)
 
@@ -275,7 +275,7 @@ object Api {
         val l = (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             val ts = try { java.time.Instant.parse(o.getString("ts")).toEpochMilli() } catch (_: Exception) { 0L }
-            RTx(o.optLong("seq"), o.optString("phone"), o.optDouble("amount"), o.optString("kind"), o.optString("party"), o.optString("sender"), ts)
+            RTx(o.optLong("seq"), o.optString("phone"), o.optDouble("amount"), o.optString("kind"), o.optString("party"), o.optString("sender"), ts, o.optString("cid"))
         }
         return Triple(l, r.optDouble("income", 0.0), r.optDouble("expense", 0.0))
     }

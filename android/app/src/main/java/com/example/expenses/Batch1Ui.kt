@@ -216,11 +216,7 @@ private fun ListTracker(key: String, title: String, fields: List<String>, summar
 private fun ExportTab(all: List<Tx>) {
     val ctx = LocalContext.current
     var msg by remember { mutableStateOf("") }
-    var duplicates by remember { mutableStateOf(false) }
-    if (duplicates) DupDialog { duplicates=false }
-
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick={duplicates=true}) { Text("مراجعة عمليات متشابهة · بدون حذف تلقائي") }
         Text("ملف بكل عملياتك (${all.size}) تحتفظ بيه. محتاجه لو غيرت الموبايل أو عملت إعادة تثبيت.", color = Th.muted, fontSize = 13.sp)
         Button(onClick = {
             msg = runCatching { b1ShareFile(ctx, "json", "application/json", B1.exportJson(all)); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
