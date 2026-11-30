@@ -35,4 +35,19 @@ class SourceMergeTest {
         assertEquals(1,SourceMerge.merge(emptyList(),r).size)
         assertEquals(1,SourceMerge.merge(listOf(a),r).size)
     }
+    @Test fun reconcileAndCountUseExactSourceNotPhoneAttribution() {
+        val t=a.copy(sender="Vodafone",body="تم استلام 1297.50 جنيه رصيدك 1305.14")
+        val r=remote(t,"01100000000")
+        val merged=SourceMerge.merge(listOf(t),listOf(r))
+        assertEquals(1,merged.size)
+        assertEquals(1297.5,merged.sumOf{it.amount},0.001)
+        assertTrue(Reconcile.gaps(merged).isEmpty())
+        // Historical local duplicates remain visible for explicit review,
+        // rather than silently assuming two real transfers are one.
+        val localDuplicate=t.copy(id=2,date=t.date+1000)
+        val historical=SourceMerge.merge(listOf(t,localDuplicate),emptyList())
+        assertEquals(2,historical.size)
+        val gap=Reconcile.gaps(historical).single()
+        assertEquals(-1297.5,gap.diff,0.001)
+    }
 }
