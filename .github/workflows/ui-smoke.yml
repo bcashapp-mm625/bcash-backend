@@ -41,8 +41,8 @@ jobs:
         if: always()
         run: |
           mkdir -p ui-smoke
-          adb pull /sdcard/Android/data/com.bcash.app/files/ui-smoke ui-smoke/ || true
-          adb logcat -d -s AndroidRuntime > ui-smoke/crash-log.txt
+          timeout 20 adb pull /sdcard/Android/data/com.bcash.app/files/ui-smoke ui-smoke/ || true
+          timeout 20 adb logcat -d -s AndroidRuntime > ui-smoke/crash-log.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
