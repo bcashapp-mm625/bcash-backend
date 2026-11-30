@@ -40,7 +40,7 @@ fun DupDialog(onClose: () -> Unit) {
             if(backup.exists()) OutlinedButton(enabled=!busy,onClick={busy=true;scope.launch {
                 val r=withContext(Dispatchers.IO) {runCatching {
                     val dao=AppDb.get(c).dao(); var n=0
-                    B11.parseJson(backup.readText()).forEach { if(dao.insert(it)>0)n++ }
+                    DuplicateBackup.read(backup).forEach { if(dao.insert(it)>0)n++ }
                     n
                 }}
                 busy=false;reload();status=r.fold({"اترجع $it سجل محليًا. النسخة الاحتياطية لسه محفوظة."},{"تعذر الاسترجاع. النسخة الاحتياطية محفوظة."})
@@ -49,10 +49,7 @@ fun DupDialog(onClose: () -> Unit) {
     },confirmButton={TextButton(onClick=onClose){Text("إغلاق")}})
     ask?.let { t -> AlertDialog(onDismissRequest={ask=null},title={Text("هل دي فعلًا نسخة مكررة؟")},text={Text("ممكن تكون عمليتين حقيقيتين. حذف ${t.amount} من ${t.party.ifBlank { t.sender }}؟ هتتحفظ نسخة محلية للاسترجاع الأول. الحذف من السيرفر مش مضمون لو النت مقطوع.")},confirmButton={TextButton(onClick={ask=null;busy=true;scope.launch {
         val r=withContext(Dispatchers.IO) {runCatching {
-            val old=if(backup.exists())B11.parseJson(backup.readText()) else emptyList()
-            val tmp=java.io.File(c.filesDir,"duplicate-review-backup.tmp")
-            tmp.writeText(B1.exportJson(old+listOf(t)))
-            check(tmp.renameTo(backup))
+            DuplicateBackup.append(backup,t)
             val remote=if(Prefs.token(c)!=null)runCatching { Api.deleteRemote(c,listOf(Api.cid(t)),false) }.isSuccess else true
             AppDb.get(c).dao().delete(t)
             remote
