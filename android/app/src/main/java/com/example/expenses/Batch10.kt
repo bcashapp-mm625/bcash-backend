@@ -30,6 +30,7 @@ object B10 {
         return m
     }
 
+    private val keep = setOf("disc", "discp")
     val calcs: List<B1.Calc> = listOf(
         B1.Calc("emf", "🛟 صندوق الطوارئ", listOf("المصروف الشهري", "عدد الشهور")) { v -> "${fm(emergencyFund(v[0], v[1].toInt()))} ج" },
         B1.Calc("srate", "💹 نسبة الادخار", listOf("الدخل", "المدخر")) { v -> "${fm(savingsRate(v[0], v[1]))}٪ من دخلك" },
@@ -46,5 +47,5 @@ object B10 {
         B1.Calc("fuel", "⛽ تكلفة البنزين", listOf("المسافة كم", "كم لكل لتر", "سعر اللتر")) { v -> "${fm(fuelCost(v[0], v[1], v[2]))} ج" },
         B1.Calc("fvm", "📈 قيمة الادخار الشهري", listOf("الشهري", "العائد السنوي ٪", "السنين")) { v -> "${fm(futureValueMonthly(v[0], v[1], v[2]))} ج" },
         B1.Calc("payoff", "⏳ مدة سداد الدين", listOf("الرصيد", "القسط الشهري", "الفايدة السنوية ٪")) { v -> val m = monthsToPayOff(v[0], v[1], v[2]); if (m < 0) "القسط أقل من الفايدة، مش هتخلص" else "$m شهر" }
-    )
+    ).filter { it.id in keep }
 }

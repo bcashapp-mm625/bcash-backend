@@ -20,7 +20,7 @@ object Parser {
     private val regRx = Regex("(?:المسجل|المسجله|المسجّل)\\s*(?:ب|ب)?(?:اسم|إسم|إسم|أسم)\\s*:?\\s*([^\\n]+?)\\s+(?:علي|على|برقم|رقم|بتاريخ|تاريخ|محفظه|محفظة|رسوم|مصاريف|عمولة|رصيدك|الرصيد)(?=[\\s.،:]|$)")
     private val footerRx = Regex("(?:تقدر|تقدري|للمزيد|حمل |انا فودافون|أنا فودافون|http)")
     fun parse(raw: String): Parsed? {
-        val p = parseCore(raw) ?: return null
+        val p = parseCore(raw) ?: return RemoteRules.apply(raw)
         val reg = regRx.find(normalize(raw))?.groupValues?.get(1)?.trim(' ', '.', ':', '،')?.take(40)
         return if (!reg.isNullOrBlank()) p.copy(party = reg) else p
     }

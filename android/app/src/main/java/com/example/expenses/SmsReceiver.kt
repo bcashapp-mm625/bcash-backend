@@ -15,6 +15,7 @@ class SmsReceiver : BroadcastReceiver() {
         val sender = msgs.firstOrNull()?.originatingAddress ?: ""
         val body = msgs.joinToString("") { it.messageBody ?: "" }
         val pr = goAsync()
+        RemoteRules.load(c)
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val t = Importer.save(c, sender, body, System.currentTimeMillis())

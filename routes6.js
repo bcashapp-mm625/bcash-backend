@@ -25,4 +25,30 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     await pool.query('insert into admin_account_lock (user_id) values ($1) on conflict (user_id) do update set changed_at=now()', [req.user.sub]);
     res.json({ ok: true, email, relogin: true });
   }));
+
+  // v1.80: remote parser rules (fallback when the built-in parser fails)
+  const validRules = rules => {
+    if (!Array.isArray(rules) || rules.length > 50) return 'القواعد لازم تكون قايمة (٥٠ قاعدة بالكتير)';
+    for (const r of rules) {
+      if (!r || typeof r.rx !== 'string' || r.rx.length < 3 || r.rx.length > 300) return 'regex مش مظبوط';
+      try { new RegExp(r.rx); } catch (e) { return 'regex مش صالح: ' + String(r.name || '').slice(0, 30); }
+      if (r.type !== 'IN' && r.type !== 'OUT') return 'النوع لازم IN أو OUT';
+      if (!Number.isInteger(r.amount) || r.amount < 1 || r.amount > 9) return 'رقم جروب المبلغ مش مظبوط';
+      if (r.party !== undefined && (!Number.isInteger(r.party) || r.party < 0 || r.party > 9)) return 'رقم جروب الطرف مش مظبوط';
+    }
+    return null;
+  };
+  const readRules = async () => {
+    const q = await pool.query("select v from admin_settings where k='parser_rules'");
+    try { return q.rowCount ? JSON.parse(q.rows[0].v) : []; } catch (e) { return []; }
+  };
+  app.get('/api/v1/parser-rules', apiLimiter, auth, wrap(async (req, res) => { res.json({ rules: await readRules() }); }));
+  app.get('/api/v1/admin/parser-rules', apiLimiter, auth, adminOnly, wrap(async (req, res) => { res.json({ rules: await readRules() }); }));
+  app.post('/api/v1/admin/parser-rules', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const rules = (req.body || {}).rules;
+    const err = validRules(rules);
+    if (err) return res.status(400).json({ error: err });
+    await pool.query("insert into admin_settings (k, v) values ('parser_rules', $1) on conflict (k) do update set v=excluded.v", [JSON.stringify(rules)]);
+    res.json({ ok: true, count: rules.length });
+  }));
 };
