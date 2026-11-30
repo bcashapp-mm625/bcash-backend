@@ -35,6 +35,7 @@ object Pairing {
         val enc=ci.doFinal(r.getString("secret").toByteArray(Charsets.UTF_8))
         sp(c).edit().putString("id",r.getString("id")).putString("email",Prefs.email(c)).putString("origin",Prefs.baseUrl(c)).putString("secret",Base64.encodeToString(enc,Base64.NO_WRAP)).putString("iv",Base64.encodeToString(ci.iv,Base64.NO_WRAP)).apply()
     }
+    fun revoke(c: Context) { call(c,"revoke"); sp(c).edit().clear().apply() }
     fun call(c: Context,path: String,body: JSONObject=JSONObject()): JSONObject {
         check(Prefs.baseUrl(c).startsWith("https://")) { "الربط محتاج اتصال HTTPS" }
         check(enrolled(c)) { "فعّل الجهاز ده الأول" }

@@ -27,6 +27,12 @@ module.exports = function(app, {pool, auth, apiLimiter}) {
     await pool.query('insert into pair_devices(id,user_id,secret_hash,label,phone) values($1,$2,$3,$4,$5)',[id,req.user.sub,hash(secret),String(req.body.label||'موبايل').slice(0,60),phone]);
     res.json({id,secret});
   });
+  route('revoke',async(req,res)=>{
+    const d=await own(req); if(!d) return res.sendStatus(403);
+    await pool.query('delete from pair_requests where user_id=$1 and (requester=$2 or target=$2)',[req.user.sub,d.id]);
+    await pool.query('delete from pair_devices where id=$1 and user_id=$2',[d.id,req.user.sub]);
+    res.json({ok:true});
+  });
   route('list',async(req,res)=>{
     const d=await own(req); if(!d) return res.sendStatus(403);
     const r=await pool.query('select id,label,phone from pair_devices where user_id=$1 and id<>$2 order by created_at',[req.user.sub,d.id]);

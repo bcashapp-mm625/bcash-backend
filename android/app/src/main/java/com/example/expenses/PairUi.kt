@@ -44,6 +44,7 @@ fun PairDialog(onClose: () -> Unit) {
             Text("الاتنين لازم يكونوا على نفس الحساب وآخر نسخة. فعّل كل موبايل هنا مرة، وبعدين حدّث. ده تأكيد وصولك للتطبيق التاني، مش إثبات ملكية الشريحة. مفيش SMS ولا تكلفة إرسال.")
             if(!active) Button(enabled=!busy,onClick={runTask { Pairing.enroll(c); active=true; message="اتفعّل. افتح نفس القسم على الموبايل التاني وفعّله." }}) {Text("تفعيل الموبايل ده للربط")}
             else {
+                OutlinedButton(enabled=!busy,onClick={runTask { Pairing.revoke(c); active=false; shown=""; request=""; message="اتلغى تفعيل الجهاز وطلبات الربط بتاعته." }}) {Text("إلغاء تفعيل الموبايل ده للربط")}
                 OutlinedButton(enabled=!busy,onClick={refresh()}) {Text("تحديث الأجهزة وطلبات التحقق")}
                 devices.forEach { (id,label) ->
                     Button(enabled=!busy,onClick={runTask { request=Pairing.call(c,"request",JSONObject().put("target",id)).getString("id"); code=""; message="الطلب صالح 5 دقايق. افتح القسم ده على الموبايل التاني واضغط تحديث، واعرض الكود هناك." }}) {Text("طلب ربط: $label")}

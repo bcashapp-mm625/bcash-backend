@@ -35,6 +35,8 @@ const express=require('express');
   const exp=(await call('request',{...aa,target:b.id})).b;
   await pool.query('update pair_requests set expires_at=$1 where id=$2',[new Date(Date.now()-1000),exp.id]);
   assert.equal((await call('issue',{...bb,request_id:exp.id})).s,409);
+  assert.equal((await call('revoke',bb)).b.ok,true);
+  assert.equal((await call('pending',bb)).s,403);
   console.log('Pairing integration tests passed: device binding, account isolation, target restriction, expiry, attempt cap, single use.');
  } finally {await new Promise(r=>server.close(r));await pool.end();}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
