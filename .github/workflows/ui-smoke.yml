@@ -1,0 +1,49 @@
+name: Android UI smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [next]
+    paths: ['android/app/src/androidTest/**', '.github/workflows/ui-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  ui-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Prepare free standard runner emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          sdkmanager 'system-images;android-30;google_apis;x86_64'
+          echo no | avdmanager create avd -n smoke -k 'system-images;android-30;google_apis;x86_64' --force
+          $ANDROID_HOME/emulator/emulator -avd smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
+      - name: Exercise changed screens
+        working-directory: android
+        run: gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p ui-smoke
+          adb pull /sdcard/Android/data/com.bcash.app/files/ui-smoke ui-smoke/ || true
+          adb logcat -d -s AndroidRuntime > ui-smoke/crash-log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: changed-screens
+          path: |
+            ui-smoke/
+            android/app/build/reports/androidTests/
