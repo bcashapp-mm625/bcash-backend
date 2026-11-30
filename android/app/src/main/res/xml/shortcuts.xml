@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="msgs" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_msgs" android:shortcutLongLabel="@string/sc_msgs">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.bcash.app" android:targetClass="com.example.expenses.MainActivity"><extra android:name="tab" android:value="1"/></intent>
+    </shortcut>
+    <shortcut android:shortcutId="stats" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_stats" android:shortcutLongLabel="@string/sc_stats">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.bcash.app" android:targetClass="com.example.expenses.MainActivity"><extra android:name="tab" android:value="2"/></intent>
+    </shortcut>
+    <shortcut android:shortcutId="settings" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_settings" android:shortcutLongLabel="@string/sc_settings">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.bcash.app" android:targetClass="com.example.expenses.MainActivity"><extra android:name="tab" android:value="4"/></intent>
+    </shortcut>
+</shortcuts>

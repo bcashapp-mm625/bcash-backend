@@ -1,0 +1,5 @@
+<resources>
+    <string name="sc_msgs">الرسائل</string>
+    <string name="sc_stats">الإحصائيات</string>
+    <string name="sc_settings">الإعدادات</string>
+</resources>

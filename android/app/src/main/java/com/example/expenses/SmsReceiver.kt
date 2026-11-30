@@ -1,0 +1,42 @@
+package com.example.expenses
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Telephony
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class SmsReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        val msgs = Telephony.Sms.Intents.getMessagesFromIntent(i) ?: return
+        val sender = msgs.firstOrNull()?.originatingAddress ?: ""
+        val body = msgs.joinToString("") { it.messageBody ?: "" }
+        val pr = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val t = Importer.save(c, sender, body, System.currentTimeMillis())
+                if (Parser.parseBalance(body) != null) BalanceWidget.refresh(c)
+                if (Parser.parseBalance(body) != null) c.sendBroadcast(Intent("com.bcash.REFRESH").setPackage(c.packageName))
+                if (t == null) {
+                    if (Parser.parseBalance(body) == null) Notify.ignored(c, sender, body)
+                } else {
+                    val sign = if (t.type == "IN") "+" else "-"
+                    val label = "%.2f ج.م $sign".format(t.amount)
+                    Notify.tx(c, t)
+                    runCatching { BudgetAlert.check(c) }
+                    Bubble.show(c, "B Cash: $label", t.type == "IN")
+                    runCatching {
+                        val d = AppDb.get(c).dao()
+                        Api.pushTotals(c, d.sum("IN"), d.sum("OUT"), d.count())
+                        Api.pushTransactions(c, listOf(t))
+                    }
+                }
+            } finally {
+                pr.finish()
+            }
+        }
+    }
+}

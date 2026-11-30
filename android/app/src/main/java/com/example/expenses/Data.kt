@@ -1,0 +1,118 @@
+package com.example.expenses
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "tx", indices = [Index(value = ["sender", "date", "body"], unique = true)])
+data class Tx(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amount: Double, val type: String, val party: String,
+    val sender: String, val body: String, val date: Long,
+    @ColumnInfo(defaultValue = "") val phone: String = ""
+)
+
+@Dao
+interface TxDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(t: Tx): Long
+    @Query("SELECT * FROM tx ORDER BY date DESC") fun all(): Flow<List<Tx>>
+    @Delete suspend fun delete(t: Tx)
+    @Query("DELETE FROM tx WHERE id IN (:ids)") suspend fun deleteIds(ids: List<Long>)
+    @Query("DELETE FROM tx") suspend fun deleteAll()
+    @Query("SELECT COALESCE(SUM(amount),0) FROM tx WHERE type=:t") suspend fun sum(t: String): Double
+    @Query("SELECT COUNT(*) FROM tx") suspend fun count(): Int
+    @Query("SELECT * FROM tx ORDER BY date DESC") suspend fun snapshot(): List<Tx>
+}
+
+val MIG_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tx ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+@Database(entities = [Tx::class], version = 2, exportSchema = false)
+abstract class AppDb : RoomDatabase() {
+    abstract fun dao(): TxDao
+    companion object {
+        @Volatile private var i: AppDb? = null
+        fun get(c: Context): AppDb = i ?: synchronized(this) {
+            i ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "tx.db").addMigrations(MIG_1_2).build().also { i = it }
+        }
+    }
+}
+
+object Importer {
+    /** يسجل الرصيد (آخر رسالة بالتاريخ بتكسب). بيرجع true لو الرسالة فيها رصيد */
+    fun balance(c: Context, sender: String, body: String, date: Long): Boolean {
+        val b = Parser.parseBalance(body) ?: return false
+        if (b < 0 || b > 50_000_000) return false
+        val w = Wallets.detect(sender, body)
+        if (Wallets.set(c, w, b, date)) runCatching { Api.pushBalance(c, w, b, date, false) }
+        return true
+    }
+
+    suspend fun save(c: Context, sender: String, body: String, date: Long): Tx? {
+        balance(c, sender, body, date)
+        val p = Parser.parse(body)
+        if (p == null) {
+            val lk = Learn.lookup(c, sender, body)
+            if (lk == "IGN") return null
+            val la = Parser.firstAmount(body)
+            if ((lk == "IN" || lk == "OUT") && la != null && la > 0) {
+                val lt = Tx(amount = la, type = lk, party = "", sender = sender, body = body, date = date, phone = Prefs.phone(c))
+                return if (AppDb.get(c).dao().insert(lt) > 0) lt else null
+            }
+        }
+        if (p == null) { if (Classifier.classify(body) == Kind.TRANSACTION || Classifier.needsReview(body)) ReviewStore.add(c, sender, body, date); return null }
+        val t = Tx(amount = p.amount, type = p.type, party = p.party, sender = sender, body = body, date = date, phone = Prefs.phone(c))
+        val id = AppDb.get(c).dao().insert(t)
+        return if (id > 0) t else null
+    }
+
+    /** فحص تاني للرسائل المخزنة بالمصنف الجديد: يمسح العمليات الغلط (عروض/OTP) ويعيد حساب الأرصدة. مرة لكل نسخة. */
+    suspend fun rescan(c: Context): Int {
+        val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
+        if (sp.getInt("rescan_ver", 0) >= 6) return 0
+        val dao = AppDb.get(c).dao()
+        val bad = dao.snapshot().filter { !it.body.startsWith("[يدوي]") && Classifier.classify(it.body) != Kind.TRANSACTION }.map { it.id }
+        if (bad.isNotEmpty()) dao.deleteIds(bad)
+        dao.snapshot().forEach { t ->
+            val p = Parser.parse(t.body)
+            if (p != null && !t.body.startsWith("[يدوي]") && (p.type != t.type || Math.abs(p.amount - t.amount) > 0.001 || (p.party != t.party && p.party.isNotBlank()))) { dao.deleteIds(listOf(t.id)); dao.insert(t.copy(id = 0, type = p.type, amount = p.amount, party = if (p.party.isNotBlank()) p.party else t.party)) }
+            if (p == null && !t.body.startsWith("[يدوي]")) dao.deleteIds(listOf(t.id))
+        }
+        sp.edit().putString("balances", "{}").apply()
+        val msgs = ArrayList<Triple<String, String, Long>>()
+        runCatching {
+            c.contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date"), null, null, "date ASC")?.use {
+                while (it.moveToNext()) msgs.add(Triple(it.getString(0) ?: "", it.getString(1) ?: "", it.getLong(2)))
+            }
+        }
+        dao.snapshot().forEach { msgs.add(Triple(it.sender, it.body, it.date)) }
+        msgs.sortBy { it.third }
+        msgs.forEach { (a, b, d) ->
+            val v = Parser.parseBalance(b)
+            if (v != null && v >= 0 && v <= 50_000_000) Wallets.set(c, Wallets.detect(a, b), v, d)
+        }
+        val now = System.currentTimeMillis()
+        runCatching { Wallets.load(c).forEach { (w, v) -> Api.pushBalance(c, w, v.first, now, true) } }
+        sp.edit().putInt("rescan_ver", 6).putBoolean("show_old", false).apply()
+        return bad.size
+    }
+
+    suspend fun importInbox(c: Context, limit: Int = 2000): Int {
+        var n = 0
+        val cur = c.contentResolver.query(
+            Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date"), null, null, "date DESC"
+        ) ?: return 0
+        cur.use {
+            var k = 0
+            while (it.moveToNext() && k < limit) {
+                k++
+                if (save(c, it.getString(0) ?: "", it.getString(1) ?: "", it.getLong(2)) != null) n++
+            }
+        }
+        return n
+    }
+}

@@ -1,0 +1,86 @@
+package com.example.expenses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+
+data class Gap(val wallet: String, val date: Long, val expected: Double, val actual: Double) { val diff get() = actual - expected }
+
+/** مطابقة الرصيد: لكل محفظة، بنقارن الرصيد في رسالة العملية بالرصيد السابق ± المبلغ ± الرسوم. لو فيه فرق ممكن رسالة فاتتك. */
+object Reconcile {
+    private val feeRx = Regex("""(?:رسوم|عمولة|عموله|مصاريف|fees?|charges?)[^\d\n]{0,15}(\d[\d,]*(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+    fun fee(body: String): Double {
+        val t = body.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); '٫' -> '.'; '٬' -> ','; else -> it } }.joinToString("")
+        return feeRx.find(t)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+    }
+    fun gaps(txs: List<Tx>, tol: Double = 0.51): List<Gap> {
+        val out = ArrayList<Gap>()
+        txs.filter { !it.body.startsWith("[يدوي]") }.groupBy { Wallets.detect(it.sender, it.body) }.forEach { (w, l) ->
+            var prev: Double? = null
+            l.sortedBy { it.date }.forEach { t ->
+                val b = Parser.rawBalance(t.body) ?: return@forEach
+                val p = prev
+                if (p != null) {
+                    val exp = if (t.type == "IN") p + t.amount else p - t.amount - fee(t.body)
+                    if (Math.abs(exp - b) > tol) out.add(Gap(w, t.date, exp, b))
+                }
+                prev = b
+            }
+        }
+        return out.sortedByDescending { it.date }
+    }
+}
+
+object Diag {
+    fun explain(sender: String, body: String): List<String> {
+        val l = ArrayList<String>()
+        l.add("المحفظة/المصدر: " + Wallets.detect(sender, body) + (Banks.detect(sender)?.let { " (بنك معروف من المرسل)" } ?: ""))
+        val k = Classifier.classify(body)
+        l.add("التصنيف: " + when (k) { Kind.TRANSACTION -> "عملية مالية"; Kind.BALANCE -> "رسالة رصيد"; Kind.OTP -> "رمز تحقق (بيتجاهل)"; Kind.PROMO -> "إعلان/عرض (بيتجاهل)"; Kind.FAILED -> "عملية فاشلة (بتتجاهل)"; Kind.OTHER -> "غير مالية/غير واضحة" })
+        val p = Parser.parse(body)
+        if (p != null) l.add("القراءة: " + (if (p.type == "IN") "دخل" else "صرف") + " %,.2f".format(Locale.US, p.amount) + (if (p.party.isNotBlank()) " | الطرف: ${p.party}" else ""))
+        else l.add("القراءة: مفيش عملية اتقرت" + (if (k == Kind.TRANSACTION || Classifier.needsReview(body)) " (هتروح لـ\"محتاج مراجعة\")" else ""))
+        Parser.rawBalance(body)?.let { l.add("الرصيد في الرسالة: %,.2f".format(Locale.US, it)) }
+        val f = Reconcile.fee(body); if (f > 0) l.add("الرسوم: %,.2f".format(Locale.US, f))
+        return l
+    }
+}
+
+@Composable
+fun ReconcileCard(list: List<Tx>) {
+    val added = Wallets.added(androidx.compose.ui.platform.LocalContext.current)
+    val g = remember(list.size, added) { Reconcile.gaps(list).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet } }
+    if (g.isEmpty()) return
+    val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("ar")) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
+        g.forEach { Text("${it.wallet}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ممكن رسالة فاتتك.".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)) }
+    }
+}
+
+@Composable
+fun DiagCard() {
+    var open by remember { mutableStateOf(false) }
+    var s by remember { mutableStateOf("") }
+    var b by remember { mutableStateOf("") }
+    var res by remember { mutableStateOf<List<String>>(emptyList()) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Th.card).padding(14.dp)) {
+        Text("🔍 تشخيص رسالة", fontWeight = FontWeight.Bold)
+        Text("الصق رسالة وشوف إزاي التطبيق هيقراها وليه. بيتحلل على الموبايل بس.", fontSize = 10.sp, color = Color.Gray)
+        if (!open) TextButton(onClick = { open = true }) { Text("افتح") } else {
+            OutlinedTextField(s, { s = it }, label = { Text("المرسل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(b, { b = it }, label = { Text("نص الرسالة") }, modifier = Modifier.fillMaxWidth())
+            Button(enabled = b.isNotBlank(), onClick = { res = Diag.explain(s, b) }) { Text("حلل") }
+            res.forEach { Text(it, fontSize = 12.sp) }
+        }
+    }
+}
