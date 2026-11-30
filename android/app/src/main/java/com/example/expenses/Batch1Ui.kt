@@ -224,6 +224,27 @@ private fun ExportTab(all: List<Tx>) {
         Button(onClick = {
             msg = runCatching { Export.share(ctx, all); "تم تجهيز الملف" }.getOrElse { "فشل التصدير: " + (it.message ?: "") }
         }) { Text("📤 تصدير CSV (يفتح في Excel)") }
+        val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                msg = "جاري الاستيراد..."
+                val app = ctx.applicationContext
+                Thread {
+                    val res = runCatching {
+                        val text = app.contentResolver.openInputStream(uri)!!.use { String(it.readBytes(), Charsets.UTF_8) }
+                        kotlinx.coroutines.runBlocking {
+                            val dao = AppDb.get(app).dao()
+                            val parsed = B11.parseAny(text, Prefs.phone(app))
+                            val fresh = B11.dedupe(parsed, dao.snapshot())
+                            var added = 0
+                            fresh.forEach { if (dao.insert(it) > 0) added++ }
+                            "اتقرا ${parsed.size} عملية، واتضاف $added جديدة (والباقي مكرر)"
+                        }
+                    }.getOrElse { "فشل الاستيراد: ملف مش مظبوط" }
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { msg = res }
+                }.start()
+            }
+        }
+        OutlinedButton(onClick = { picker.launch("*/*") }) { Text("📥 استيراد من ملف JSON أو CSV (بتاع B Cash)") }
         var dg by remember { mutableStateOf(Digest.enabled(ctx)) }
         OutlinedButton(onClick = { dg = !dg; Digest.setEnabled(ctx, dg) }) { Text(if (dg) "📊 ملخص اليوم بالليل: شغال (اضغط للإيقاف)" else "📊 ملخص اليوم بالليل: واقف (اضغط للتشغيل)") }
         if (msg.isNotBlank()) Text(msg, color = Th.ink)
