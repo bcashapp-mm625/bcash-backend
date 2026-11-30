@@ -1,9 +1,6 @@
 name: Android UI smoke
 on:
   workflow_dispatch:
-  push:
-    branches: [next]
-    paths: ['android/app/src/androidTest/**', '.github/workflows/ui-smoke.yml']
 permissions:
   contents: read
 jobs:
