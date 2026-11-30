@@ -1,0 +1,39 @@
+name: Draft security integration
+on:
+  push:
+    branches: [next]
+    paths: ['recovery-*.js', 'protected-access-draft.js', 'scoped-data-draft.js', 'test/*draft*', 'test/recovery-postgres-ci.js', '.github/workflows/draft-security.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: draft_test
+          POSTGRES_DB: draft_security
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: node test/recovery-postgres-ci.js
+        env:
+          DRAFT_TEST_DATABASE: ephemeral-ci
+          DRAFT_TEST_URL: postgres://draft_test@localhost:5432/draft_security
+      - run: |
+          node test/protected-access-test.js
+          node test/scoped-data-test.js
+          node test/recovery-transport-test.js
+          node test/recovery-fresh-auth-test.js

@@ -49,6 +49,7 @@ class RecoveryDraft {
         return {ok:false};
       }
       if(proofNonce && (!transaction || !await transaction.consumeProof(proofNonce,replacementInstallation,now)))return {ok:false};
+      if(transaction?.revoke)await transaction.revoke(replacementInstallation);
       // The recovery verifier is consumed atomically with all revocations.
       row.recovery=null;row.failures=0;row.lockedUntil=0;
       row.credentialEpoch=(row.credentialEpoch||0)+1;
