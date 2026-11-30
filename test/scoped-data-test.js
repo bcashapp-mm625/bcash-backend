@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');const {newDb}=require('pg-mem');
 const {ProtectedAccessDraft}=require('../protected-access-draft');const {ScopedDataDraft}=require('../scoped-data-draft');
 (async()=>{
- const db=newDb();db.public.none(`create table pair_devices(id text primary key,user_id text,secret_hash text,revoked boolean default false);create table access_mode_draft(user_id text primary key,protected boolean);create table access_grants_draft(user_id text,source_id text,reader_id text,revoked boolean,primary key(user_id,source_id,reader_id));create table scoped_transactions_draft(seq serial primary key,user_id text,source_installation text,amount numeric,kind text);create table scoped_balances_draft(user_id text,source_installation text,wallet text,amount numeric);`);
+ const db=newDb();db.public.none(`create table pair_devices(id text primary key,user_id text,secret_hash text,revoked boolean default false);create table access_mode_draft(user_id text primary key,protected boolean);create table access_grants_draft(user_id text,source_id text,reader_id text,revoked boolean,primary key(user_id,source_id,reader_id));create table scoped_transactions_draft(seq serial primary key,user_id text,source_installation text,amount numeric,kind text);create table scoped_balances_draft(user_id text,source_installation text,wallet text,amount numeric,unique(user_id,source_installation,wallet));`);
  const {Pool}=db.adapters.createPg();const p=new Pool(),access=new ProtectedAccessDraft(p),api=new ScopedDataDraft(p,access);
  await p.query("insert into pair_devices(id,user_id,secret_hash) values('A','u','a'),('B','u','b'),('X','v','x');insert into access_mode_draft values('u',true)");
  await p.query("insert into scoped_transactions_draft(user_id,source_installation,amount,kind) values('u',null,1,'IN'),('u','A',2,'IN'),('u','B',4,'OUT'),('v','X',8,'IN')");
@@ -16,5 +16,12 @@ const {ProtectedAccessDraft}=require('../protected-access-draft');const {ScopedD
  await assert.rejects(api.write('u',null,{amount:3,kind:'IN'}));
  await access.revoke({user:'u',source:'B',reader:'A'});assert.equal((await api.transactions('u','A')).length,3);
  assert.ok((await api.transactions('u','A')).every(x=>x.source_installation!=='B'&&x.source_installation!=='X'));
+ assert.equal((await api.devices('u','A')).length,2);
+ assert.ok((await api.exportPage('u','A',0)).every(x=>x.source_installation!=='B'));
+ await api.writeBalance('u','A',{wallet:'own',amount:99,source_installation:'B'});
+ assert.equal(Number((await p.query("select amount from scoped_balances_draft where source_installation='A'")).rows[0].amount),99);
+ assert.equal(Number((await p.query("select amount from scoped_balances_draft where source_installation='B'")).rows[0].amount),4);
+ assert.equal(await api.deleteOwnBatch('u','A',[1,3,4]),0);
+ assert.equal(await api.deleteOwnBatch('u','A',[2]),1);
  console.log('Scoped draft data integration tests pass: transactions/feed/totals/balances same scope, no foreign rows, source-spoof denial, read grant not delete grant, immediate revocation.');await p.end();
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

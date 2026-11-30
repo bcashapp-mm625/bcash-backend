@@ -21,6 +21,25 @@ class ScopedDataDraft {
   const w=await this.scope(user,installation);
   return (await this.pool.query(`select wallet,amount,source_installation from scoped_balances_draft where ${w.sql}`,w.params)).rows;
  }
+ async devices(user,installation){
+  const w=await this.scope(user,installation);
+  return (await this.pool.query(`select source_installation,count(*)::int as count from scoped_transactions_draft where ${w.sql} group by source_installation`,w.params)).rows;
+ }
+ async exportPage(user,installation,after){return this.transactions(user,installation,{after,limit:200});}
+ async writeBalance(user,installation,{wallet,amount}){
+  if(!installation)throw Error('enroll_required');
+  const a=await this.access.authorize({user,installation,source:installation,operation:'write'});
+  if(!a.allowed||typeof wallet!=='string'||!wallet.trim()||!Number.isFinite(amount))throw Error('balance_denied');
+  await this.pool.query('insert into scoped_balances_draft(user_id,source_installation,wallet,amount) values($1,$2,$3,$4) on conflict(user_id,source_installation,wallet) do update set amount=excluded.amount',[user,installation,wallet.slice(0,40),amount]);
+ }
+ async deleteOwnBatch(user,installation,ids){
+  if(!installation)throw Error('enroll_required');
+  const a=await this.access.authorize({user,installation,source:installation,operation:'delete'});
+  if(!a.allowed)throw Error('delete_denied');
+  const clean=Array.isArray(ids)?ids.filter(Number.isSafeInteger).slice(0,200):[];
+  if(!clean.length)return 0;
+  return (await this.pool.query('delete from scoped_transactions_draft where user_id=$1 and source_installation=$2 and seq in ('+clean.map((_,i)=>'$'+(i+3)).join(',')+')',[user,installation,...clean])).rowCount;
+ }
  async feed(user,installation,after){return this.transactions(user,installation,{after,limit:20});}
  async write(user,installation,item){
   // Always bind the source to the authenticated installation. Ignores caller's source claim.
