@@ -27,13 +27,13 @@ object Pairing {
         ci.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,Base64.decode(p.getString("iv", ""),Base64.NO_WRAP)))
         return String(ci.doFinal(Base64.decode(p.getString("secret", ""),Base64.NO_WRAP)),Charsets.UTF_8)
     }
-    fun enrolled(c: Context) = sp(c).getString("email", "") == Prefs.email(c) && sp(c).contains("id")
+    fun enrolled(c: Context) = sp(c).getString("email", "") == Prefs.email(c) && sp(c).getString("origin", "") == Prefs.baseUrl(c) && sp(c).contains("id")
     fun enroll(c: Context) {
         check(Prefs.baseUrl(c).startsWith("https://")) { "الربط محتاج اتصال HTTPS" }
         val r=Api.raw(c,"/api/v1/pair/enroll","POST",JSONObject().put("label",Prefs.deviceLabel(c)).put("phone",Prefs.phone(c)))
         val ci=Cipher.getInstance("AES/GCM/NoPadding"); ci.init(Cipher.ENCRYPT_MODE,key())
         val enc=ci.doFinal(r.getString("secret").toByteArray(Charsets.UTF_8))
-        sp(c).edit().putString("id",r.getString("id")).putString("email",Prefs.email(c)).putString("secret",Base64.encodeToString(enc,Base64.NO_WRAP)).putString("iv",Base64.encodeToString(ci.iv,Base64.NO_WRAP)).apply()
+        sp(c).edit().putString("id",r.getString("id")).putString("email",Prefs.email(c)).putString("origin",Prefs.baseUrl(c)).putString("secret",Base64.encodeToString(enc,Base64.NO_WRAP)).putString("iv",Base64.encodeToString(ci.iv,Base64.NO_WRAP)).apply()
     }
     fun call(c: Context,path: String,body: JSONObject=JSONObject()): JSONObject {
         check(Prefs.baseUrl(c).startsWith("https://")) { "الربط محتاج اتصال HTTPS" }
