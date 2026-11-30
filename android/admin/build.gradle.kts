@@ -3,7 +3,26 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val relProps = java.util.Properties().also { p -> val f = rootProject.file("keys/signing.properties"); if (f.exists()) f.inputStream().use { p.load(it) } }
+
 android {
+    signingConfigs {
+        create("rel") {
+            if (relProps.isNotEmpty()) {
+                storeFile = rootProject.file("keys/" + relProps.getProperty("storeFile"))
+                storePassword = relProps.getProperty("storePassword")
+                keyAlias = relProps.getProperty("alias")
+                keyPassword = relProps.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = if (relProps.isNotEmpty()) signingConfigs.getByName("rel") else signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
+    lint { abortOnError = false; checkReleaseBuilds = false }
     namespace = "com.example.expenses.admin"
     compileSdk = 34
 

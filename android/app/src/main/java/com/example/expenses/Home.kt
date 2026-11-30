@@ -1015,6 +1015,7 @@ private fun SettingsTab(
         DebtsCard()
         BillsCard()
         ToolsCard()
+        MoreToolsCard(visible)
         CatRulesCard()
         }
             },
