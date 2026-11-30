@@ -21,5 +21,8 @@ const {newDb,DataType}=require('pg-mem');const {ProtectedAccessDraft}=require('.
  assert.equal((await api.authorize(a)).allowed,false);
  assert.equal((await api.authorize({...a,source:'A',operation:'write'})).allowed,true);
  assert.equal((await api.authorize({...a,source:'X'})).allowed,false);
+ await p.query("update pair_devices set revoked=true where id='A'");
+ assert.equal((await api.authorize({...a,approved:true})).allowed,false);
+ assert.deepEqual((await api.visibleSources({user:'u',installation:'A'})).sources,[]);
  console.log('SQL-backed draft access tests pass: binding, owner-only writes, approved reads, revocation, legacy boundary, cross-account isolation.');await p.end();
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

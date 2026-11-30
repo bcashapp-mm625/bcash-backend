@@ -17,6 +17,8 @@ class ProtectedAccessDraft {
   // never a caller-supplied phone or old devices.id claim.
   if(!source)return {allowed:operation==='read',legacyHistory:true};
   if(!installation)return {allowed:false,reason:'upgrade_and_enroll'};
+  const reader=await this.pool.query('select id from pair_devices where user_id=$1 and id=$2 and revoked=false',[user,installation]);
+  if(!reader.rowCount)return {allowed:false,reason:'credential_revoked'};
   const owners=await this.pool.query('select id from pair_devices where user_id=$1 and id=$2 and revoked=false',[user,source]);
   if(!owners.rowCount)return {allowed:false,reason:'not_this_account'};
   if(installation===source)return {allowed:true,owner:true};
