@@ -254,7 +254,7 @@ fun Home(onLogout: () -> Unit) {
     val refresh: () -> Unit = {
         if (!local) scope.launch {
             withContext(Dispatchers.IO) {
-                upd = runCatching { Api.checkUpdate(ctx,"user",BuildConfig.VERSION_CODE) }.getOrNull()
+                runCatching { Api.checkUpdate(ctx,"user",BuildConfig.VERSION_CODE) }.onSuccess { upd=it }
                 runCatching { devs = Api.devices(ctx) }
                 runCatching {
                     val r = Api.remoteTx(ctx, null)

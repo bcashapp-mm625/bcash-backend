@@ -294,10 +294,20 @@ object Api {
         return Feed(if (first) emptyList() else notes, if (first) emptyList() else txs, r.optLong("last_n"), r.optLong("last_t"))
     }
 
-    fun checkUpdate(c: Context, app: String, current: Int): Upd? {
+    private var updateKey=""
+    private var updateCheckedAt=0L
+    private var updateCached:Upd?=null
+    @Synchronized fun checkUpdate(c: Context, app: String, current: Int): Upd? {
+        val key=Prefs.baseUrl(c)+"|"+app+"|"+current
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(key==updateKey && now-updateCheckedAt<60_000L)return updateCached
+        // Bound failed checks too, so feed refreshes cannot hammer a broken DNS.
+        updateKey=key;updateCheckedAt=now
+
         val r = call(c, "/api/v1/app/version?app=$app&cur=$current", "GET", null, null)
         val code = r.optInt("version_code", 0)
-        return if (code > current) Upd(code, r.optString("version_name"), r.optString("apk_url"), r.optString("notes")) else null
+        updateCached=if (code > current) Upd(code, r.optString("version_name"), r.optString("apk_url"), r.optString("notes")) else null
+        return updateCached
     }
 
     fun adminNotify(c: Context, title: String, body: String, userId: String?) {
