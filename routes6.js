@@ -30,7 +30,9 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   const validRules = rules => {
     if (!Array.isArray(rules) || rules.length > 50) return 'القواعد لازم تكون قايمة (٥٠ قاعدة بالكتير)';
     for (const r of rules) {
-      if (!r || typeof r.rx !== 'string' || r.rx.length < 3 || r.rx.length > 300) return 'regex مش مظبوط';
+      if (!r || typeof r.rx !== 'string' || r.rx.length < 6 || r.rx.length > 200) return 'regex لازم يكون من ٦ لـ ٢٠٠ حرف';
+      if (!/[\u0600-\u06FFa-zA-Z]{3,}/.test(r.rx)) return 'لازم يكون في الـ regex كلمة ثابتة (٣ حروف على الأقل)';
+      if (/\([^)]*[+*][^)]*\)[+*{]|\.\*.*\.\*.*\.\*|\(\?[=!<]/.test(r.rx)) return 'regex خطير: تكرار متداخل أو lookaround ممنوع';
       try { new RegExp(r.rx); } catch (e) { return 'regex مش صالح: ' + String(r.name || '').slice(0, 30); }
       if (r.type !== 'IN' && r.type !== 'OUT') return 'النوع لازم IN أو OUT';
       if (!Number.isInteger(r.amount) || r.amount < 1 || r.amount > 9) return 'رقم جروب المبلغ مش مظبوط';

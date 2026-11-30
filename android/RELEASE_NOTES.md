@@ -1,5 +1,4 @@
-B Cash 1.80.0 (installs over 1.79.0, shows as an in-app update on 1.73.0 and newer).
+B Cash 1.81.0 (installs over 1.80.0, shows as an in-app update on 1.73.0 and newer).
 
-Remote parser rules: the admin can add message-reading rules (regex, type, amount group, party group) from a new "قواعد" tab in the admin app. The user app downloads them when opened and uses them only when the built-in reader does not recognize a message. Server validates the rules (max 50).
-Cleanup: removed calculators that duplicated existing ones (the 1.77.0 list repeated many), so the calculator list has no repeats now.
-Not tested on a real phone. The admin tab was never used with a live admin login.
+Safety hardening for remote parser rules: a rule can never be applied to OTP, promo, failed or non-money messages (hard gates the rules cannot override); the matcher stops after a step limit so a heavy pattern cannot stall SMS handling; rules must be 6-200 chars, contain a fixed word, and nested repeats or lookaround are rejected by the server and the app.
+Synthetic tests cover OTP, promo, failed, non-money messages and a normal wallet message. Not tested on a real phone.
