@@ -125,7 +125,7 @@ private fun SearchTab(all: List<Tx>) {
 private fun CalcsTab() {
     var openId by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
-        items(B1.calcs + B2.calcs + B3.calcs + B4.calcs + B6.calcs) { c ->
+        items(B1.calcs + B2.calcs + B3.calcs + B4.calcs + B6.calcs + B7.calcs) { c ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Th.card).padding(12.dp)) {
                 Text(c.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Th.ink, modifier = Modifier.fillMaxWidth().clickable { openId = if (openId == c.id) "" else c.id })
                 if (openId == c.id) CalcForm(c)
@@ -238,7 +238,7 @@ private fun DeeperTab(all: List<Tx>) {
     val now = System.currentTimeMillis()
     val d = day.toIntOrNull() ?: 1
     val list = remember(all.size, day) {
-        B2.cycleSummary(all, now, d) + B2.deeper(all, now, { t -> TxMeta.tags(ctx, t) }, runCatching { detectSubs(all) }.getOrDefault(emptyList())) + B6.health(all, now) + B5.insights(all, now) + listOf(B1.Insight("ملخص أسبوعي للمشاركة", B2.digest(all, now)))
+        B2.cycleSummary(all, now, d) + B2.deeper(all, now, { t -> TxMeta.tags(ctx, t) }, runCatching { detectSubs(all) }.getOrDefault(emptyList())) + B6.health(all, now) + B7.insights(all, now) + B5.insights(all, now) + listOf(B1.Insight("ملخص أسبوعي للمشاركة", B2.digest(all, now)))
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
         item {
