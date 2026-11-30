@@ -22,10 +22,10 @@ jobs:
       - name: Prepare free standard runner emulator
         run: |
           sudo chmod 666 /dev/kvm
-          sdkmanager 'system-images;android-30;google_apis;x86_64'
+          timeout 240 sdkmanager 'system-images;android-30;google_apis;x86_64'
           echo no | avdmanager create avd -n smoke -k 'system-images;android-30;google_apis;x86_64' --force
           $ANDROID_HOME/emulator/emulator -avd smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          adb wait-for-device
+          timeout 180 adb wait-for-device
           for i in $(seq 1 120); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
@@ -48,5 +48,6 @@ jobs:
         with:
           name: changed-screens
           path: |
+            /tmp/emulator.log
             ui-smoke/
             android/app/build/reports/androidTests/
