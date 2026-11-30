@@ -87,7 +87,7 @@ private fun MessagesTab() {
         busy = true
         scope.launch {
             val off = if (append) rows.size else 0
-            val path = "/api/v1/admin/messages?limit=50&offset=$off&q=${enc(q)}&sender=${enc(sender)}&category=$cat&from=${enc(from)}&to=${enc(to)}"
+            val path = "/admin/messages?limit=50&offset=$off&q=${enc(q)}&sender=${enc(sender)}&category=$cat&from=${enc(from)}&to=${enc(to)}"
             val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, path) } }
             busy = false
             r.onSuccess { total = it.optInt("total"); val n = parseRows(it); rows = if (append) rows + n else n; msg = "" }.onFailure { msg = it.message ?: "خطأ" }
@@ -117,7 +117,7 @@ private fun MessagesTab() {
                     Text(m.body, fontSize = 13.sp)
                     TextButton(onClick = {
                         scope.launch {
-                            withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/messages/${m.id}", "DELETE") } }
+                            withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/messages/${m.id}", "DELETE") } }
                             rows = rows.filter { it.id != m.id }; total = (total - 1).coerceAtLeast(0)
                         }
                     }) { Text("حذف") }
@@ -135,7 +135,7 @@ private fun StatsTab() {
     LaunchedEffect(Unit) {
         text = withContext(Dispatchers.IO) {
             runCatching {
-                val o = Api.raw(ctx, "/api/v1/admin/overview"); val m = Api.raw(ctx, "/api/v1/admin/messages/stats")
+                val o = Api.raw(ctx, "/admin/overview"); val m = Api.raw(ctx, "/admin/messages/stats")
                 val u = o.getJSONObject("users"); val k = m.getJSONObject("consent")
                 val sb = StringBuilder()
                 sb.append("المستخدمين: ${u.optInt("total")} (جدد 24 ساعة: ${u.optInt("d1")} | 7 أيام: ${u.optInt("d7")} | محظور: ${u.optInt("blocked")})\n")
@@ -160,7 +160,7 @@ private fun FlagsTab() {
     var v by remember { mutableStateOf("on") }
     var msg by remember { mutableStateOf("") }
     fun load() { scope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/flags") } }
+        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/flags") } }
         r.onSuccess { o -> val a = o.optJSONArray("items"); items = if (a == null) emptyList() else (0 until a.length()).map { Triple(a.getJSONObject(it).optString("k"), a.getJSONObject(it).optString("v"), a.getJSONObject(it).optString("note")) } }.onFailure { msg = it.message ?: "خطأ" }
     } }
     LaunchedEffect(Unit) { load() }
@@ -170,7 +170,7 @@ private fun FlagsTab() {
             OutlinedTextField(k, { k = it }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.weight(1f))
             OutlinedTextField(v, { v = it }, label = { Text("القيمة") }, singleLine = true, modifier = Modifier.weight(1f))
             Button(onClick = { scope.launch {
-                val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/flags/${enc(k)}", "PUT", JSONObject().put("v", v)) } }
+                val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/flags/${enc(k)}", "PUT", JSONObject().put("v", v)) } }
                 r.onFailure { msg = it.message ?: "خطأ" }; load()
             } }, enabled = k.isNotBlank()) { Text("حفظ") }
         }
@@ -178,7 +178,7 @@ private fun FlagsTab() {
         LazyColumn { items(items) { (a, b, _) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$a = $b", Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/flags/${enc(a)}", "DELETE") } }; load() } }) { Text("حذف") }
+                TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/flags/${enc(a)}", "DELETE") } }; load() } }) { Text("حذف") }
             }
         } }
     }
@@ -193,7 +193,7 @@ private fun AnnTab() {
     var b by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     fun load() { scope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/announcements") } }
+        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/announcements") } }
         r.onSuccess { o -> val a = o.optJSONArray("items"); items = if (a == null) emptyList() else (0 until a.length()).map { Triple(a.getJSONObject(it).optLong("id"), a.getJSONObject(it).optString("title"), a.getJSONObject(it).optString("body")) } }.onFailure { msg = it.message ?: "خطأ" }
     } }
     LaunchedEffect(Unit) { load() }
@@ -201,14 +201,14 @@ private fun AnnTab() {
         OutlinedTextField(t, { t = it }, label = { Text("العنوان") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(b, { b = it }, label = { Text("النص") }, modifier = Modifier.fillMaxWidth())
         Button(onClick = { scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/announcements", "POST", JSONObject().put("title", t).put("body", b)) } }
+            val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/announcements", "POST", JSONObject().put("title", t).put("body", b)) } }
             r.onSuccess { t = ""; b = ""; msg = "تم النشر" }.onFailure { msg = it.message ?: "خطأ" }; load()
         } }, enabled = t.isNotBlank() && b.isNotBlank()) { Text("نشر إعلان") }
         if (msg.isNotEmpty()) Text(msg, fontSize = 12.sp)
         LazyColumn { items(items) { (id, a, c) ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Text(a, fontWeight = FontWeight.Bold); Text(c, fontSize = 12.sp)
-                TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/announcements/$id", "DELETE") } }; load() } }) { Text("إخفاء") }
+                TextButton(onClick = { scope.launch { withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/announcements/$id", "DELETE") } }; load() } }) { Text("إخفاء") }
             }
         } }
     }
@@ -220,7 +220,7 @@ private fun BugsTab() {
     var items by remember { mutableStateOf(listOf<String>()) }
     var msg by remember { mutableStateOf("جاري التحميل...") }
     LaunchedEffect(Unit) {
-        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/api/v1/admin/bug-reports") } }
+        val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/bug-reports") } }
         r.onSuccess { o -> val a = o.optJSONArray("items"); items = if (a == null) emptyList() else (0 until a.length()).map { val x = a.getJSONObject(it); "${x.optString("user")} | v${x.optString("app_ver")} | ${fmtTs(x.optString("created_at"))}\n${x.optString("text")}" }; msg = if (items.isEmpty()) "مفيش بلاغات" else "" }
             .onFailure { msg = it.message ?: "خطأ" }
     }

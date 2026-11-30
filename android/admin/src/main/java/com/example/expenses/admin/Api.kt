@@ -139,7 +139,6 @@ object Api {
         return Plans(r.optBoolean("enabled"), (0 until a.length()).map { a.getJSONObject(it).let { o -> Plan(o.optInt("id"), o.optInt("days"), o.optDouble("price"), o.optString("title"), (o.optJSONArray("features") ?: org.json.JSONArray()).let { f -> (0 until f.length()).map { f.getString(it) } }) } })
     }
     private fun tk(c: Context) = Prefs.token(c) ?: throw Err("مش مسجل دخول")
-    fun raw(c: Context, path: String, method: String = "GET", body: JSONObject? = null): JSONObject = call(c, path, method, body, tk(c))
     fun setSubsEnabled(c: Context, on: Boolean) { call(c, "/api/v1/admin/subscriptions", "PUT", JSONObject().put("enabled", on), tk(c)) }
     fun addPlan(c: Context, days: Int, price: Double, title: String, features: List<String> = emptyList()) { call(c, "/api/v1/admin/plans", "POST", JSONObject().put("days", days).put("price", price).put("title", title).put("features", org.json.JSONArray(features)), tk(c)) }
     fun grantPlan(c: Context, userId: String, planId: Int): String = call(c, "/api/v1/admin/users/$userId/subscription", "POST", JSONObject().put("plan_id", planId), tk(c)).optString("sub_until")
