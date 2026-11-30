@@ -3,6 +3,7 @@ package com.example.expenses
 import android.content.Context
 import android.net.Uri
 import androidx.room.*
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "tx", indices = [Index(value = ["sender", "date", "body"], unique = true)])
@@ -23,6 +24,7 @@ interface TxDao {
     @Query("SELECT COALESCE(SUM(amount),0) FROM tx WHERE type=:t") suspend fun sum(t: String): Double
     @Query("SELECT COUNT(*) FROM tx") suspend fun count(): Int
     @Query("SELECT * FROM tx ORDER BY date DESC") suspend fun snapshot(): List<Tx>
+    @Query("SELECT COUNT(*) FROM tx WHERE sender=:s AND body=:b AND date BETWEEN :from AND :to") suspend fun nearSame(s: String, b: String, from: Long, to: Long): Int
 }
 
 val MIG_1_2 = object : androidx.room.migration.Migration(1, 2) {
@@ -52,7 +54,27 @@ object Importer {
         return true
     }
 
-    suspend fun save(c: Context, sender: String, body: String, date: Long): Tx? {
+    private val saveLock = kotlinx.coroutines.sync.Mutex()
+    /** نفس الرسالة (المرسل + النص) في نطاق ١٠ دقايق تتحسب مرة واحدة، سواء جت من المستقبل اللحظي أو من استيراد الصندوق. */
+    const val DUP_WINDOW_MS = 10 * 60_000L
+
+    suspend fun save(c: Context, sender: String, body: String, date: Long): Tx? = saveLock.withLock {
+        if (AppDb.get(c).dao().nearSame(sender, body, date - DUP_WINDOW_MS, date + DUP_WINDOW_MS) > 0) return@withLock null
+        saveInner(c, sender, body, date)
+    }
+
+    /** يمسح التكرار الموجود (مرة لكل نسخة) ويسيب الأقدم. */
+    suspend fun dedupeExisting(c: Context): Int {
+        val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
+        if (sp.getInt("dedupe_ver", 0) >= 1) return 0
+        val dao = AppDb.get(c).dao()
+        val ids = Dedup.duplicateIds(dao.snapshot(), DUP_WINDOW_MS)
+        if (ids.isNotEmpty()) dao.deleteIds(ids)
+        sp.edit().putInt("dedupe_ver", 1).apply()
+        return ids.size
+    }
+
+    private suspend fun saveInner(c: Context, sender: String, body: String, date: Long): Tx? {
         balance(c, sender, body, date)
         val p = Parser.parse(body)
         if (p == null) {
