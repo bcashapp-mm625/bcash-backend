@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');const crypto=require('crypto');
 const {newDb,DataType}=require('pg-mem');const {ProtectedAccessDraft}=require('../protected-access-draft');
 (async()=>{
- const db=newDb();db.public.none('create table pair_devices(id text primary key,user_id text,secret_hash text);create table access_mode_draft(user_id text primary key,protected boolean);create table access_grants_draft(user_id text,source_id text,reader_id text,revoked boolean,primary key(user_id,source_id,reader_id));');
+ const db=newDb();db.public.none('create table pair_devices(id text primary key,user_id text,secret_hash text,revoked boolean default false);create table access_mode_draft(user_id text primary key,protected boolean);create table access_grants_draft(user_id text,source_id text,reader_id text,revoked boolean,primary key(user_id,source_id,reader_id));');
  const {Pool}=db.adapters.createPg();const p=new Pool(),api=new ProtectedAccessDraft(p);
  const secret=crypto.randomBytes(32).toString('hex'),digest=crypto.createHash('sha256').update(secret).digest('hex');
- await p.query("insert into pair_devices values('A','u',$1),('B','u','b'),('X','v','x')",[digest]);
+ await p.query("insert into pair_devices(id,user_id,secret_hash) values('A','u',$1),('B','u','b'),('X','v','x')",[digest]);
  await p.query("insert into access_mode_draft values('u',true)");
  assert.equal(await api.identity('u','A',secret),'A');assert.equal(await api.identity('v','A',secret),null);
  const a={user:'u',installation:'A',source:'B',operation:'read'};
