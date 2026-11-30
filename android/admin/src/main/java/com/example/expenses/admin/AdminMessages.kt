@@ -45,7 +45,7 @@ fun AdminToolsCard(onLogout: () -> Unit = {}) {
                     TextButton(onClick = { open = false }) { Text("إغلاق") }
                 }
                 ScrollableTabRow(selectedTabIndex = tab, edgePadding = 4.dp) {
-                    listOf("الرسائل", "إحصائيات", "الأعلام", "إعلانات", "بلاغات", "الحساب").forEachIndexed { i, n -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(n) }) }
+                    listOf("الرسائل", "إحصائيات", "الأعلام", "إعلانات", "بلاغات", "تصنيف", "مؤشرات", "سجل العمليات", "الحساب").forEachIndexed { i, n -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(n) }) }
                 }
                 when (tab) {
                     0 -> MessagesTab()
@@ -53,6 +53,9 @@ fun AdminToolsCard(onLogout: () -> Unit = {}) {
                     2 -> FlagsTab()
                     3 -> AnnTab()
                     4 -> BugsTab()
+                    5 -> ReviewTab()
+                    6 -> MetricsTab()
+                    7 -> AuditTab()
                     else -> AccountTab(onLogout)
                 }
             }

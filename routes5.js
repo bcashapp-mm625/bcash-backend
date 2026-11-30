@@ -29,6 +29,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
       id bigserial primary key, pseudo text not null, sender text not null, category text not null default 'other',
       body_enc text not null, h text not null, msg_ts timestamptz not null, created_at timestamptz not null default now(),
       unique (pseudo, h));
+    alter table sms_samples add column if not exists labeled boolean not null default false;
     create index if not exists sms_samples_ts on sms_samples (msg_ts desc);
     create index if not exists sms_samples_sender on sms_samples (sender);
     create table if not exists feature_flags (k text primary key, v text not null, note text not null default '', updated_at timestamptz not null default now());
@@ -119,6 +120,29 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const c = await pool.query('select category, count(*)::int n from sms_samples group by category order by n desc');
     const k = await pool.query('select count(*) filter (where consented_at is not null and withdrawn_at is null)::int on_, count(*) filter (where withdrawn_at is not null)::int withdrawn from sms_consent');
     res.json({ total: t.rows[0].n, users: t.rows[0].users, senders: s.rows, categories: c.rows, consent: k.rows[0] });
+  }));
+  app.get('/api/v1/admin/messages/review', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
+    const lim = Math.min(parseInt(req.query.limit, 10) || 30, 100);
+    const r = await pool.query("select id, pseudo, sender, category, body_enc, msg_ts from sms_samples where category='other' and not labeled order by msg_ts desc, id desc limit $1", [lim]);
+    const c = await pool.query("select count(*)::int n from sms_samples where category='other' and not labeled");
+    res.json({ total: c.rows[0].n, items: r.rows.map(x => ({ id: x.id, user: x.pseudo, sender: x.sender, category: x.category, body: dec(x.body_enc), ts: x.msg_ts })) });
+  }));
+  app.put('/api/v1/admin/messages/:id/label', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
+    const c = String((req.body || {}).category || '');
+    if (!CATS.includes(c)) return res.status(400).json({ error: 'تصنيف غلط' });
+    const r = await pool.query('update sms_samples set category=$1, labeled=true where id=$2', [c, parseInt(req.params.id, 10) || 0]);
+    res.json({ ok: true, updated: r.rowCount });
+  }));
+  app.get('/api/v1/admin/messages/metrics', apiLimiter, auth, adminOnly, withDb(async (_req, res) => {
+    const d = await pool.query("select to_char(date_trunc('day', msg_ts),'YYYY-MM-DD') day, count(*)::int n from sms_samples where msg_ts > now() - interval '14 days' group by 1 order by 1 desc");
+    const l = await pool.query("select count(*) filter (where labeled)::int labeled, count(*) filter (where category='other' and not labeled)::int unlabeled, count(*)::int total from sms_samples");
+    const s = await pool.query('select count(distinct sender)::int senders from sms_samples');
+    res.json({ days: d.rows, ...l.rows[0], ...s.rows[0] });
+  }));
+  app.get('/api/v1/admin/messages/export', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
+    const only = req.query.labeled === '1' ? 'where labeled' : '';
+    const r = await pool.query(`select sender, category, body_enc, msg_ts from sms_samples ${only} order by msg_ts desc limit 5000`);
+    res.json({ items: r.rows.map(x => ({ sender: x.sender, category: x.category, body: dec(x.body_enc), ts: x.msg_ts })) });
   }));
   app.delete('/api/v1/admin/messages/:id', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
     await pool.query('delete from sms_samples where id=$1', [parseInt(req.params.id, 10) || 0]); res.json({ ok: true });
