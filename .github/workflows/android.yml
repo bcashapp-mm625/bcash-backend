@@ -38,4 +38,4 @@ jobs:
         if: contains(github.event.head_commit.message, '[release]')
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
-          gh release create v$VER out/BCash-$VER-user.apk out/BCash-$VER-admin.apk --target ${{ github.sha }} --title "v$VER" --notes "$(cat RELEASE_NOTES.md 2>/dev/null || echo "B Cash $VER")" --repo ${{ github.repository }}
+          gh release create v$VER --draft out/BCash-$VER-user.apk out/BCash-$VER-admin.apk --target ${{ github.sha }} --title "v$VER" --notes "$(cat RELEASE_NOTES.md 2>/dev/null || echo "B Cash $VER")" --repo ${{ github.repository }}
