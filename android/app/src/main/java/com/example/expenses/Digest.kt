@@ -41,7 +41,7 @@ object Digest {
         val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
         if (sp.getBoolean(key, false)) return
         cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
-        val d = summarize(AppDb.get(c).dao().snapshot(), cal.timeInMillis)
+        val d = summarize(DupReview.visible(c, AppDb.get(c).dao().snapshot()), cal.timeInMillis)
         sp.edit().putBoolean(key, true).apply()
         if (d.inCount == 0 && d.outCount == 0) return
         Notify.push(c, "📊 ملخص يومك", text(d))

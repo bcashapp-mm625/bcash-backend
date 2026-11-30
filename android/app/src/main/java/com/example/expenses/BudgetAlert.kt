@@ -9,7 +9,7 @@ object BudgetAlert {
         val b = BudgetStore.get(c)
         if (b <= 0) return
         val start = BudgetStore.monthStart()
-        val spent = AppDb.get(c).dao().snapshot().filter { it.type == "OUT" && it.date >= start }.sumOf { it.amount }
+        val spent = DupReview.visible(c, AppDb.get(c).dao().snapshot()).filter { it.type == "OUT" && it.date >= start }.sumOf { it.amount }
         val level = when { spent >= b -> 2; spent >= b * 0.8 -> 1; else -> 0 }
         if (level == 0) return
         val key = "ba_" + Calendar.getInstance().let { it.get(Calendar.YEAR) * 100 + it.get(Calendar.MONTH) }

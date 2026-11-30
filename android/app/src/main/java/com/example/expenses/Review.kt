@@ -30,8 +30,10 @@ object ReviewStore {
     @Synchronized fun add(c: Context, sender: String, body: String, date: Long) {
         val cur = load(c)
         if (cur.any { it.body == body && it.sender == sender }) return
-        sp(c).edit().putString("review", encode((listOf(ReviewItem(sender, body, date)) + cur).take(30))).apply()
+        if (cur.size >= 200) sp(c).edit().putInt("review_dropped", sp(c).getInt("review_dropped", 0) + 1).apply()
+        sp(c).edit().putString("review", encode((listOf(ReviewItem(sender, body, date)) + cur).take(200))).apply()
     }
+    fun dropped(c: Context) = sp(c).getInt("review_dropped", 0)
     @Synchronized fun remove(c: Context, item: ReviewItem) { sp(c).edit().putString("review", encode(load(c).filterNot { it == item })).apply() }
 }
 
@@ -45,7 +47,7 @@ fun ReviewCard() {
     if (items.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF6E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ رسائل محتاجة مراجعتك (${items.size})", fontWeight = FontWeight.Bold, color = Color(0xFF8A5A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ رسائل محتاجة مراجعتك", "رسائل مش واضحة فمتأكدش منها بدل ما يخمّن. راجعها وصنفها بنفسك.") }
-        Text("مش متأكدين إنها دخل ولا صرف، فمحسبناهاش. اختار بنفسك.", fontSize = 11.sp, color = Color(0xFF8A5A00))
+        Text("مش متأكدين إنها دخل ولا صرف، فمحسبناهاش. اختار بنفسك." + (ReviewStore.dropped(ctx).takeIf { it > 0 }?.let { " (فيه $it رسالة قديمة اتشالت من القايمة لأنها زادت عن ٢٠٠)" } ?: ""), fontSize = 11.sp, color = Color(0xFF8A5A00))
         items.take(3).forEach { it0 ->
             val amt = Parser.firstAmount(it0.body)
             Column(Modifier.padding(top = 8.dp)) {

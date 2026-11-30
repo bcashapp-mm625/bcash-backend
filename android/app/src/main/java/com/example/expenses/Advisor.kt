@@ -110,7 +110,7 @@ object Advisor {
         val key = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
         if (sp.getInt("daily_key", 0) == key) return
         sp.edit().putInt("daily_key", key).apply()
-        val list = kotlinx.coroutines.runBlocking { AppDb.get(c).dao().snapshot() }
+        val list = kotlinx.coroutines.runBlocking { DupReview.visible(c, AppDb.get(c).dao().snapshot()) }
         val adv = advise(list, BudgetStore.get(c), Goals.load(c), Wallets.load(c).mapValues { it.value.first })
         val pick = adv.filter { it.level == 2 && it.key != "unusual" }.take(2) + (if (cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) adv.filter { it.key == "week" } else emptyList())
         pick.forEach { Notify.push(c, it.icon + " " + it.title, it.text) }

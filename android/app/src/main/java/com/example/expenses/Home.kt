@@ -197,7 +197,9 @@ fun Home(onLogout: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember { AppDb.get(ctx).dao() }
-    val realAll by dao.all().collectAsState(initial = emptyList())
+    val rawAll by dao.all().collectAsState(initial = emptyList())
+    var dupTick by remember { mutableStateOf(0) }
+    val realAll = remember(rawAll, dupTick) { DupReview.visible(ctx, rawAll) }
     val localAll = if (Demo.on.value) remember { Demo.sample() } else realAll
     val local = Prefs.localMode(ctx)
     var tab by remember { mutableStateOf((ctx as? android.app.Activity)?.intent?.getStringExtra("tab")?.toIntOrNull()?.coerceIn(0, 4) ?: 0) }
@@ -280,11 +282,13 @@ fun Home(onLogout: () -> Unit) {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     Api.pushTotals(ctx, localIn, localOut, localAll.size)
-                    Api.pushTransactions(ctx, AppDb.get(ctx).dao().snapshot())
+                    val snap = DupReview.visible(ctx, AppDb.get(ctx).dao().snapshot())
+                    Api.pushTransactions(ctx, snap)
+                    SyncStatus.markSuccess(ctx, snap.maxOfOrNull { it.id } ?: 0L)
                 }
             }
             syncing = false
-            info = if (r.isSuccess) "تمت المزامنة مع السيرفر" else "المزامنة فشلت: " + (r.exceptionOrNull()?.message ?: "")
+            info = if (r.isSuccess) "تمت المزامنة مع السيرفر. " + SyncStatus.line(ctx, rawAll) else "المزامنة فشلت: " + (r.exceptionOrNull()?.message ?: "")
             refresh()
         }
     }
@@ -332,7 +336,7 @@ fun Home(onLogout: () -> Unit) {
             }
             selected.clear(); selMode = false; detail = null
             info = "تم حذف ${mine.size} عملية"
-            if (!local) withContext(Dispatchers.IO) { runCatching { Api.pushTotals(ctx, dao.sum("IN"), dao.sum("OUT"), dao.count()) } }
+            if (!local) withContext(Dispatchers.IO) { runCatching { DupReview.visible(ctx, dao.snapshot()).let { v -> Api.pushTotals(ctx, v.filter { it.type == "IN" }.sumOf { it.amount }, v.filter { it.type == "OUT" }.sumOf { it.amount }, v.size) } } }
         }
     }
 
@@ -538,7 +542,7 @@ private fun HomeTab(
                     BillsBanner()
                     CustomizeButton(listOf("تنبيهات", "الأرصدة", "الميزانية", "أهداف ورؤى"), "home")
                     val homeSecs: Map<String, @Composable () -> Unit> = mapOf(
-                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
+                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); DupReviewCard(rawAll) { dupTick++ }; ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
                         "الأرصدة" to hs { Section("الأرصدة", "الرصيد بيتاخد من آخر رسالة رصيد جاية من كل محفظة أضفتها. المحافظ اللي ماضفتهاش مش بتتحسب.") { BalanceCard(local) } },
                         "الميزانية" to hs { Section("الميزانية", "الميزانية بتقارن اللي صرفته الشهر ده بالحد اللي حطيته. الأرقام من عمليات الصرف بس، والتحويلات بين محافظك مش بتتحسب.") { BudgetCard(noInternal(list)); WeeklyBudgetCard(noInternal(list)); CategoryBudgetCard(noInternal(list)) } },
                         "أهداف ورؤى" to hs { Section("أهداف ورؤى", "الأهداف هي مبالغ بتوفرها، والرؤى ملاحظات بتتحسب من عملياتك على جهازك بس.", startOpen = false) { GoalsCard(); InsightsCard(noInternal(list)) } },
@@ -796,6 +800,8 @@ private fun DetailScreen(t: Tx, income: Double, expense: Double, onBack: () -> U
             SoftBtn("💾 حفظ", GOK, Color.White, Modifier.fillMaxWidth().padding(top = 6.dp)) { TxMeta.set(mc, t, note, tags); android.widget.Toast.makeText(mc, "اتحفظ", android.widget.Toast.LENGTH_SHORT).show() }
         }
         Column(Modifier.offset(y = (-40).dp)) {
+            Text("ليه اتحسبت كده؟", Modifier.padding(horizontal = 18.dp, vertical = 8.dp), fontWeight = FontWeight.Bold, color = INK)
+            Text(if (t.body.startsWith("[يدوي]")) "العملية دي مضافة يدوي، اتحسبت زي ما كتبتها." else Diag.explain(t.sender, t.body).joinToString("\n"), Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Th.card).padding(12.dp), fontSize = 12.sp, color = MUTED)
             Text("نص الرسالة الأصلي", Modifier.padding(horizontal = 18.dp, vertical = 8.dp), fontWeight = FontWeight.Bold, color = INK)
             Text(t.body.ifBlank { "الرسالة دي جاية من رقم تاني، النص الأصلي موجود على موبايله." }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Th.card).padding(14.dp), fontSize = 12.sp, color = Th.c(0xFF3D5A54), lineHeight = 22.sp)
             if (t.party.isNotBlank()) { val ac = LocalContext.current; var ad by remember { mutableStateOf(false) }; var an by remember { mutableStateOf(Alias.apply(t.party)) }

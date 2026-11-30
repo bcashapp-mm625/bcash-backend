@@ -33,7 +33,7 @@ class SmsReceiver : BroadcastReceiver() {
                     Bubble.show(c, "B Cash: $label", t.type == "IN")
                     runCatching {
                         val d = AppDb.get(c).dao()
-                        Api.pushTotals(c, d.sum("IN"), d.sum("OUT"), d.count())
+                        DupReview.visible(c, d.snapshot()).let { v -> Api.pushTotals(c, v.filter { it.type == "IN" }.sumOf { it.amount }, v.filter { it.type == "OUT" }.sumOf { it.amount }, v.size) }
                         Api.pushTransactions(c, listOf(t))
                     }
                 }
