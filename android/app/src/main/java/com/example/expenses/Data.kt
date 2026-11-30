@@ -58,8 +58,11 @@ object Importer {
     /** Same source timestamp, sender and body only. Distinct timestamps are distinct messages. */
     const val DUP_WINDOW_MS = 0L
 
-    suspend fun save(c: Context, sender: String, body: String, date: Long): Tx? = saveLock.withLock {
-        if (AppDb.get(c).dao().nearSame(sender, body, date - DUP_WINDOW_MS, date + DUP_WINDOW_MS) > 0) return@withLock null
+    suspend fun save(c: Context, sender: String, body: String, date: Long, receiptAlias: Long? = null): Tx? = saveLock.withLock {
+        val dao=AppDb.get(c).dao()
+        for (stamp in SmsIdentity.timestamps(date,receiptAlias)) {
+            if (dao.nearSame(sender,body,stamp,stamp)>0) return@withLock null
+        }
         saveInner(c, sender, body, date)
     }
 
@@ -132,7 +135,7 @@ object Importer {
                 // Use the matching inbox sent-time column when supplied by Android.
                 val sent = it.getLong(3)
                 val sourceTime = if (sent > 0) sent else it.getLong(2)
-                if (save(c, it.getString(0) ?: "", it.getString(1) ?: "", sourceTime) != null) n++
+                if (save(c, it.getString(0) ?: "", it.getString(1) ?: "", sourceTime, it.getLong(2)) != null) n++
             }
         }
         return n
