@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools emulator
       - name: Prepare free standard runner emulator
         run: |
           sudo chmod 666 /dev/kvm
