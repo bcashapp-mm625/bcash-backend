@@ -32,8 +32,8 @@ android {
         applicationId = "com.bcash.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 124
-        versionName = "1.82.0"
+        versionCode = 125
+        versionName = "1.83.0"
         // عدّل الرابط ده لو حبيت، أو من شاشة الدخول -> إعدادات السيرفر
         buildConfigField("String", "API_BASE_URL", "\"https://bcash-backend.vercel.app\"")
     }

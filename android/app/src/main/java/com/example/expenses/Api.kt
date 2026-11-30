@@ -57,7 +57,8 @@ data class AdminUser(
 
 /** REST client for the B Cash API (PostgreSQL backend). No Firebase, no Firestore. */
 object Api {
-    class Err(message: String) : Exception(message)
+    open class Err(message: String) : Exception(message)
+    class NetErr(message: String) : Err(message)
 
     fun supportGet(c: Context, after: Long, wait: Boolean): List<Triple<Long, Boolean, String>> {
         val t = Prefs.token(c) ?: return emptyList()
@@ -81,7 +82,20 @@ object Api {
         call(c, "/api/v1/support/messages", "POST", JSONObject().put("body", body), t)
     }
 
+    /** لو النت أو الـ DNS واقع لحظيًا: بنحاول ٣ مرات (بعد ١.٥ و٤ ثواني). الطلب ما وصلش للسيرفر فمفيش خطر تكرار. */
     private fun call(c: Context, path: String, method: String, body: JSONObject?, token: String?): JSONObject {
+        var attempt = 0
+        while (true) {
+            try { return callOnce(c, path, method, body, token) }
+            catch (e: NetErr) {
+                if (attempt >= NetMsg.DELAYS.size) throw e
+                try { Thread.sleep(NetMsg.DELAYS[attempt]) } catch (_: InterruptedException) { throw e }
+                attempt++
+            }
+        }
+    }
+
+    private fun callOnce(c: Context, path: String, method: String, body: JSONObject?, token: String?): JSONObject {
         val con = (URL(Prefs.baseUrl(c) + path).openConnection() as HttpURLConnection)
         return try {
             con.requestMethod = method
@@ -104,8 +118,12 @@ object Api {
             if (text.isBlank()) JSONObject() else JSONObject(text)
         } catch (e: Err) {
             throw e
+        } catch (e: java.net.UnknownHostException) {
+            throw NetErr(NetMsg.friendly(e))
+        } catch (e: java.net.ConnectException) {
+            throw NetErr(NetMsg.friendly(e))
         } catch (e: Exception) {
-            throw Err("مش قادر أوصل للسيرفر: ${e.message ?: "خطأ شبكة"}")
+            throw Err(NetMsg.friendly(e))
         } finally {
             con.disconnect()
         }
