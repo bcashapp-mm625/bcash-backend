@@ -41,9 +41,10 @@ async function auth(req, res, next) {
   if (!t) return res.status(401).json({ error: 'مطلوب تسجيل الدخول' });
   try {
     req.user = jwt.verify(t, JWT_SECRET);
-    const r = await pool.query('select blocked from users where id=$1', [req.user.sub]);
+    const r = await pool.query('select blocked, extract(epoch from sessions_valid_after) as sva from users where id=$1', [req.user.sub]);
     if (!r.rowCount) return res.status(401).json({ error: 'الحساب مش موجود' });
     if (r.rows[0].blocked) return res.status(403).json({ error: 'الحساب موقوف' });
+    if (r.rows[0].sva && (req.user.iat || 0) < Math.floor(Number(r.rows[0].sva))) return res.status(401).json({ error: 'الجلسة انتهت، سجّل دخول تاني' });
     next();
   } catch {
     return res.status(401).json({ error: 'الجلسة انتهت، سجّل دخول تاني' });

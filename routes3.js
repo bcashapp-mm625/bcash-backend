@@ -72,6 +72,14 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true });
   }));
 
+  // تسجيل خروج من كل الأجهزة: أي توكن اتصدر قبل دلوقتي بيبطل، ويرجع توكن جديد للجهاز ده.
+  app.post('/api/v1/me/logout-all', apiLimiter, auth, wrap(async (req, res) => {
+    await pool.query('update users set sessions_valid_after = now() where id=$1', [req.user.sub]);
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({ sub: req.user.sub, email: req.user.email, adm: !!req.user.adm }, process.env.JWT_SECRET, { expiresIn: '90d' });
+    res.json({ ok: true, token });
+  }));
+
   // version history
   app.get('/api/v1/admin/app-versions', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const r = await pool.query('select id, app, version_code, version_name, apk_url, notes, created_at from app_version_history order by created_at desc limit 100');

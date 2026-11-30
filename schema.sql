@@ -157,3 +157,5 @@ create table if not exists admin_audit (
 );
 create index if not exists admin_audit_ts_idx on admin_audit (ts desc);
 create table if not exists admin_settings (k text primary key, v text not null);
+
+alter table users add column if not exists sessions_valid_after timestamptz;
