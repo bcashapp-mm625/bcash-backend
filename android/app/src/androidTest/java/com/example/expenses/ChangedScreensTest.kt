@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 class ChangedScreensTest {
     @Test fun captureActualScreens() {
         val inst=InstrumentationRegistry.getInstrumentation()
-        ActivityScenario.launch(MainActivity::class.java).use { activity ->
+        ActivityScenario.launch(UiSmokeActivity::class.java).use { activity ->
             val scenes=listOf("pairing" to 0,"duplicates" to 1,"numbers" to 2)
             for((name,index) in scenes) {
                 activity.onActivity { a -> a.setContent { MaterialTheme { when(index) {
