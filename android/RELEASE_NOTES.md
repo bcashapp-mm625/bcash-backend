@@ -1,7 +1,9 @@
-B Cash 1.84.0, build 126. Supersedes withdrawn builds 1.82.0 and 1.83.0. Install over 1.81.0 or later, same signing key.
+B Cash 1.84.0, build 126. Minimal corrective build, same signing key. Supersedes withdrawn 1.82.0/1.83.0.
 
-Duplicate protection now uses the original SMS timestamp, sender and text, so receiver and inbox scanning use the same identity. Separate identical transfers with different timestamps stay separate. No ambiguous historical records are automatically deleted. Tools > Export > Review similar transactions lets you inspect possible matches and explicitly remove a chosen copy, with a private local recovery backup saved first. It cannot recover data deleted by older builds. Server deletion failures are shown rather than claimed successful.
+Future duplicate protection: the receiver uses the SMS sent timestamp, and inbox import uses Android date_sent when available, so they identify the same source message instead of using processing time. Insertion is serialized. Only exact sender, text and source timestamp matches are rejected. Real identical transfers with different timestamps remain separate. If an Android device omits date_sent, inbox import falls back to receipt time and a mismatch can still occur.
 
-Numbers > Device pairing / verification codes: enable each phone under the same account, refresh, request the other device, then refresh there and explicitly show a one-use code. Enter it on the requesting phone within 5 minutes. Five attempts maximum. Installation credentials are encrypted using Android Keystore; only hashes are stored on the server. No SMS sending or bank OTP collection. This approves access to another app installation, NOT SIM or phone number ownership. Manual refresh, not push; both phones need internet. Existing number metadata remains unverified.
+No historical records are automatically deleted or merged. Existing possible duplicates require separate review. This cannot restore any data deleted by older builds.
 
-Includes DNS/connect retry and clearer network errors. Real-phone, visual UI, Keystore and two-device end-to-end testing remain unverified. Synthetic server integration tests cover account isolation, device credentials, expiry, attempt limits and one-time consumption.
+Includes DNS/connection retries and clearer network messages. No new pairing or historical-delete UI in this release. Pairing work is deferred until visual/device testing is possible.
+
+Unit tests cover exact duplicates and preservation of distinct transfers. Not run on the user's phone or blocked network. No claim of complete offline delivery or verified phone-number ownership.

@@ -22,11 +22,9 @@ class ChangedScreensTest {
             dao.insert(Tx(amount=1297.50,type="IN",party="SYNTHETIC TEST",sender="TEST",body="synthetic receipt",date=ts+4000))
         }
         ActivityScenario.launch(UiSmokeActivity::class.java).use { activity ->
-            val scenes=listOf("pairing" to 0,"duplicates" to 1,"numbers" to 2)
+            val scenes=listOf("numbers" to 2)
             for((name,index) in scenes) {
                 activity.onActivity { a -> a.setContent { MaterialTheme { when(index) {
-                    0 -> PairDialog {}
-                    1 -> DupDialog {}
                     else -> NumbersDialog({}, {})
                 } } } }
                 inst.waitForIdleSync();Thread.sleep(1500)
