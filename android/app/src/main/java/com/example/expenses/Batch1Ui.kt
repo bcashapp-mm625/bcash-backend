@@ -238,7 +238,7 @@ private fun DeeperTab(all: List<Tx>) {
     val now = System.currentTimeMillis()
     val d = day.toIntOrNull() ?: 1
     val list = remember(all.size, day) {
-        B2.cycleSummary(all, now, d) + B2.deeper(all, now, { t -> TxMeta.tags(ctx, t) }, runCatching { detectSubs(all) }.getOrDefault(emptyList())) + listOf(B1.Insight("ملخص أسبوعي للمشاركة", B2.digest(all, now)))
+        B2.cycleSummary(all, now, d) + B2.deeper(all, now, { t -> TxMeta.tags(ctx, t) }, runCatching { detectSubs(all) }.getOrDefault(emptyList())) + B5.insights(all, now) + listOf(B1.Insight("ملخص أسبوعي للمشاركة", B2.digest(all, now)))
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 10.dp)) {
         item {

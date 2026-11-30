@@ -1,4 +1,4 @@
-B Cash 1.71.0 (installs over 1.70.0).
+B Cash 1.72.0 (installs over 1.71.0).
 
-19 more calculators: future value of savings, savings rate, debt-to-income, max affordable loan, first installment interest vs principal, unit price and best pack, profit margin and markup, commission, simple interest, installments with monthly fees, minimum-only card payoff, daily budget, gold value by karat, down payment, yearly car cost, late fee, retirement target, months to double.
-Eight new unit tests. Not tested on a real phone.
+26 new spending insights in the "أعمق" tab: priciest weekday and quietest day, peak hour, weekend share, start vs end of month, biggest expense and income, average and median transaction, activity and no-spend days, longest no-spend streak, top parties by amount and by count, repeat merchants, income vs expense ratio, round-number payments, small purchases total, this week vs last week, 90-day daily average and yearly projection, spending by wallet, days since last income, income sources, spending concentration, three priciest days.
+Three new unit tests. Not tested on a real phone.
