@@ -1,0 +1,18 @@
+// Draft SQL transaction adapter, never called by live server.
+// Initialization belongs in reviewed migration, not an automatic live request.
+class RecoveryPgStoreDraft {
+ constructor(pool){this.pool=pool;}
+ async lock(user,fn){
+  const c=await this.pool.connect();
+  try {
+   await c.query('BEGIN');
+   await c.query("insert into recovery_state_draft(user_id,state) values($1,'{}') on conflict(user_id) do nothing",[user]);
+   const q=await c.query('select state from recovery_state_draft where user_id=$1 for update',[user]);
+   const row=typeof q.rows[0].state==='string'?JSON.parse(q.rows[0].state):q.rows[0].state;
+   const out=await fn(row);
+   await c.query('update recovery_state_draft set state=$1 where user_id=$2',[JSON.stringify(row),user]);
+   await c.query('COMMIT');return out;
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+}
+module.exports={RecoveryPgStoreDraft};

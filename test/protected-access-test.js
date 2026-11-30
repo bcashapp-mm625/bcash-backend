@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');const crypto=require('crypto');
+const {newDb,DataType}=require('pg-mem');const {ProtectedAccessDraft}=require('../protected-access-draft');
+(async()=>{
+ const db=newDb();db.public.none('create table pair_devices(id text primary key,user_id text,secret_hash text);create table access_mode_draft(user_id text primary key,protected boolean);create table access_grants_draft(user_id text,source_id text,reader_id text,revoked boolean,primary key(user_id,source_id,reader_id));');
+ const {Pool}=db.adapters.createPg();const p=new Pool(),api=new ProtectedAccessDraft(p);
+ const secret=crypto.randomBytes(32).toString('hex'),digest=crypto.createHash('sha256').update(secret).digest('hex');
+ await p.query("insert into pair_devices values('A','u',$1),('B','u','b'),('X','v','x')",[digest]);
+ await p.query("insert into access_mode_draft values('u',true)");
+ assert.equal(await api.identity('u','A',secret),'A');assert.equal(await api.identity('v','A',secret),null);
+ const a={user:'u',installation:'A',source:'B',operation:'read'};
+ assert.equal((await api.authorize(a)).allowed,false);
+ assert.equal((await api.authorize({...a,installation:null})).allowed,false);
+ assert.equal((await api.authorize({...a,source:null})).allowed,true);
+ assert.equal((await api.authorize({...a,source:null,operation:'delete'})).allowed,false);
+ await assert.rejects(api.grant({user:'u',source:'X',reader:'A'}));
+ await api.grant({user:'u',source:'B',reader:'A'});
+ assert.equal((await api.authorize(a)).allowed,true);
+ assert.equal((await api.authorize({...a,operation:'delete'})).allowed,false);
+ assert.deepEqual((await api.visibleSources({user:'u',installation:'A'})).sources.sort(),['A','B']);
+ await api.revoke({user:'u',source:'B',reader:'A'});
+ assert.equal((await api.authorize(a)).allowed,false);
+ assert.equal((await api.authorize({...a,source:'A',operation:'write'})).allowed,true);
+ assert.equal((await api.authorize({...a,source:'X'})).allowed,false);
+ console.log('SQL-backed draft access tests pass: binding, owner-only writes, approved reads, revocation, legacy boundary, cross-account isolation.');await p.end();
+})().catch(e=>{console.error(e.message);process.exitCode=1;});
