@@ -25,6 +25,7 @@ const express=require('express');
   const issue=await call('issue',{...bb,request_id:req.id});assert.equal(issue.s,200);assert.match(issue.b.code,/^\d{6}$/);
   assert.equal((await call('issue',{...bb,request_id:req.id})).s,409);
   const c=await call('confirm',{...aa,request_id:req.id,code:issue.b.code});assert.equal(c.b.ok,true);assert.equal(c.b.sim_verified,false);
+  assert.equal((await call('list',aa)).b.devices.find(x=>x.id===b.id).paired,true);
   assert.equal((await call('confirm',{...aa,request_id:req.id,code:issue.b.code})).s,400);
   const q=(await call('request',{...aa,target:b.id})).b;
   const i=(await call('issue',{...bb,request_id:q.id})).b;

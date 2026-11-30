@@ -30,7 +30,8 @@ module.exports = function(app, {pool, auth, apiLimiter}) {
   route('list',async(req,res)=>{
     const d=await own(req); if(!d) return res.sendStatus(403);
     const r=await pool.query('select id,label,phone from pair_devices where user_id=$1 and id<>$2 order by created_at',[req.user.sub,d.id]);
-    res.json({devices:r.rows});
+    const pairs=await pool.query('select requester,target from pair_requests where user_id=$1 and used=true',[req.user.sub]);
+    res.json({devices:r.rows.map(x=>({...x,paired:pairs.rows.some(p=>(p.requester===d.id && p.target===x.id)||(p.target===d.id && p.requester===x.id))}))});
   });
   route('request',async(req,res)=>{
     const d=await own(req); if(!d) return res.sendStatus(403);
@@ -50,7 +51,7 @@ module.exports = function(app, {pool, auth, apiLimiter}) {
   route('issue',async(req,res)=>{
     const d=await own(req); if(!d) return res.sendStatus(403);
     const code=String(crypto.randomInt(100000,1000000));
-    const r=await pool.query('update pair_requests set code_hash=$1 where id=$2 and target=$3 and user_id=$4 and used=false and code_hash is null and expires_at>now() returning id,expires_at',[hash(code),req.body.request_id,d.id,req.user.sub]);
+    const r=await pool.query('update pair_requests set code_hash=$1 where id=$2 and target=$3 and user_id=$4 and used=false and code_hash is null and expires_at>now() returning id,expires_at',[hash(req.body.request_id+":"+code),req.body.request_id,d.id,req.user.sub]);
     if(!r.rowCount) return res.status(409).json({error:'الطلب انتهى أو الكود اتعرض قبل كده. اعمل طلب جديد'});
     res.json({code,remaining_seconds:Math.max(0,Math.floor((new Date(r.rows[0].expires_at)-Date.now())/1000))});
   });
@@ -58,7 +59,7 @@ module.exports = function(app, {pool, auth, apiLimiter}) {
     const d=await own(req); if(!d) return res.sendStatus(403);
     if(!validCode(req.body.code)) return res.status(400).json({error:'الكود 6 أرقام'});
     // Single atomic update counts all attempts and consumes a successful code exactly once.
-    const r=await pool.query('update pair_requests set attempts=attempts+1, used=(code_hash=$1) where id=$2 and requester=$3 and user_id=$4 and used=false and attempts<5 and code_hash is not null and expires_at>now() returning used,target',[hash(req.body.code),req.body.request_id,d.id,req.user.sub]);
+    const r=await pool.query('update pair_requests set attempts=attempts+1, used=(code_hash=$1) where id=$2 and requester=$3 and user_id=$4 and used=false and attempts<5 and code_hash is not null and expires_at>now() returning used,target',[hash(req.body.request_id+":"+req.body.code),req.body.request_id,d.id,req.user.sub]);
     if(!r.rowCount || !r.rows[0].used) return res.status(400).json({error:'كود غلط أو منتهي. الحد 5 محاولات'});
     const t=await pool.query('select label,phone from pair_devices where id=$1',[r.rows[0].target]);
     res.json({ok:true,label:t.rows[0].label,phone:t.rows[0].phone,sim_verified:false});

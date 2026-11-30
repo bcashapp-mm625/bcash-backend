@@ -33,7 +33,7 @@ fun PairDialog(onClose: () -> Unit) {
     fun refresh() = runTask {
         val ds=Pairing.call(c,"list").getJSONArray("devices")
         val ps=Pairing.call(c,"pending").getJSONArray("requests")
-        devices=(0 until ds.length()).map { ds.getJSONObject(it).let { o -> o.getString("id") to (o.optString("label")+" · "+o.optString("phone")) } }
+        devices=(0 until ds.length()).map { ds.getJSONObject(it).let { o -> o.getString("id") to (o.optString("label")+" · "+o.optString("phone")+if(o.optBoolean("paired")) " · ربط مؤكد بالتطبيق" else " · غير مربوط") } }
         pending=(0 until ps.length()).map { ps.getJSONObject(it).let { o -> o.getString("id") to o.optString("label") } }
     }
     LaunchedEffect(shownUntil) {
