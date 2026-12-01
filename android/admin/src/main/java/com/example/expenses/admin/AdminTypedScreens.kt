@@ -111,7 +111,7 @@ fun RulesReviewTab() {
             val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, path, "POST", body) } }
             busy = false
             r.onSuccess { note = okText; reviewed = false; load() }
-                .onFailure { note = it.exceptionOrNull()?.message ?: "فشل" }
+                .onFailure { note = it.message ?: "فشل" }
         }
     }
 
