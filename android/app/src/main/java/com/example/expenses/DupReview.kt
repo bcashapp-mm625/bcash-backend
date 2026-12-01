@@ -29,8 +29,18 @@ object DupReview {
     private fun keptKeys(c: Context): Set<String> = runCatching { sp(c).getStringSet("k", emptySet())!!.toSet() }.getOrDefault(emptySet())
     fun key(a: Tx, b: Tx) = minOf(a.id, b.id).toString() + "-" + maxOf(a.id, b.id)
 
-    @Synchronized fun exclude(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(excluded(c).map { it.toString() }) + id.toString()).apply(); tick.value++ }
-    @Synchronized fun restore(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(excluded(c).map { it.toString() }) - id.toString()).apply(); tick.value++ }
+    /** Visible status when a write failed or stored state is corrupt, so hidden rows never silently return to totals. */
+    val notice = mutableStateOf<String?>(null)
+    private fun write(c: Context, ids: Set<Long>): Boolean {
+        val ok = runCatching { sp(c).edit().putStringSet("x", ids.map { it.toString() }.toSet()).commit() }.getOrDefault(false)
+        notice.value = if (ok) null else "مقدرناش نحفظ قرارك. العملية لسه محسوبة زي ما كانت، جرّب تاني."
+        if (ok) tick.value++
+        return ok
+    }
+    @Synchronized fun exclude(c: Context, id: Long): Boolean = write(c, excluded(c) + id)
+    @Synchronized fun restore(c: Context, id: Long): Boolean = write(c, excluded(c) - id)
+    /** Number of stored exclusion entries that could not be read (ignored, never deleted). */
+    fun corruptCount(c: Context): Int = runCatching { sp(c).getStringSet("x", emptySet()).orEmpty().count { it.toLongOrNull() == null } }.getOrDefault(1)
     @Synchronized fun keepBoth(c: Context, a: Tx, b: Tx) { sp(c).edit().putStringSet("k", HashSet(keptKeys(c)) + key(a, b)).apply() }
 
     /** Rows that count in totals: everything except rows the user explicitly excluded. */
@@ -66,9 +76,12 @@ fun DupReviewCard() {
     var tick by remember { mutableStateOf(0) }
     val pairs = remember(raw, tick) { DupReview.pending(ctx, raw) }
     val done = remember(raw, tick) { DupReview.excludedRows(ctx, raw) }
-    if (pairs.isEmpty() && done.isEmpty()) return
+    val bad = remember(raw, tick) { DupReview.corruptCount(ctx) }
+    if (pairs.isEmpty() && done.isEmpty() && bad == 0 && DupReview.notice.value == null) return
     val fmt = remember { SimpleDateFormat("d/M HH:mm", Locale("ar", "EG")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp)) {
+        DupReview.notice.value?.let { Text(it, fontSize = 11.sp, color = Color(0xFFB42318), fontWeight = FontWeight.Bold) }
+        if (bad > 0) Text("فيه $bad قرار استبعاد متخزن بشكل تالف واتجاهل. ممكن عمليات كنت استبعدتها تظهر تاني في الحساب. الأصل محفوظ.", fontSize = 11.sp, color = Color(0xFFB42318))
         if (pairs.isNotEmpty()) {
             val (a, b) = pairs.first()
             Text("مراجعة المكرر المحتمل (${pairs.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -86,7 +99,7 @@ fun DupReviewCard() {
             }
             Text("لو نفس العملية، هنستبعد النسخة التانية من الحساب (${if (b.type == "IN") "الدخل" else "الصرف"} هيقل %,.2f ج). الأصل يفضل محفوظ وتقدر تتراجع.".format(Locale.US, b.amount), fontSize = 11.sp, color = Color(0xFF667085), modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { val later = if (a.date <= b.date) b else a; DupReview.exclude(ctx, later.id); tick++; onChanged() }, modifier = Modifier.weight(1f)) { Text("نفس العملية، استبعد الزيادة", fontSize = 11.sp) }
+                Button(onClick = { val later = if (a.date <= b.date) b else a; DupReview.exclude(ctx, later.id); tick++ }, modifier = Modifier.weight(1f)) { Text("نفس العملية، استبعد الزيادة", fontSize = 11.sp) }
                 OutlinedButton(onClick = { DupReview.keepBoth(ctx, a, b); tick++; onChanged() }, modifier = Modifier.weight(1f)) { Text("عمليتين مختلفتين، سيبهم", fontSize = 11.sp) }
             }
             Text("مش متأكد؟ سيبها من غير قرار، هتفضل ظاهرة هنا.", fontSize = 10.sp, color = Color(0xFF889), modifier = Modifier.padding(top = 4.dp))
@@ -101,4 +114,10 @@ fun DupReviewCard() {
             }
         }
     }
+}
+
+@Composable
+fun TxWhy(t: Tx) {
+    Text(if (t.body.startsWith("[يدوي]")) "العملية دي مضافة يدوي، اتحسبت زي ما كتبتها." else Diag.explain(t.sender, t.body).joinToString("\n"),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF1F3FB)).padding(12.dp), fontSize = 12.sp, color = Color(0xFF667085))
 }

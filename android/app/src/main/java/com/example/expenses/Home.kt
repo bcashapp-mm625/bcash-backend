@@ -800,7 +800,7 @@ private fun DetailScreen(t: Tx, income: Double, expense: Double, onBack: () -> U
         }
         Column(Modifier.offset(y = (-40).dp)) {
             Text("ليه اتحسبت كده؟", Modifier.padding(horizontal = 18.dp, vertical = 8.dp), fontWeight = FontWeight.Bold, color = INK)
-            Text(if (t.body.startsWith("[يدوي]")) "العملية دي مضافة يدوي، اتحسبت زي ما كتبتها." else Diag.explain(t.sender, t.body).joinToString("\n"), Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Th.card).padding(12.dp), fontSize = 12.sp, color = MUTED)
+            TxWhy(t)
             Text("نص الرسالة الأصلي", Modifier.padding(horizontal = 18.dp, vertical = 8.dp), fontWeight = FontWeight.Bold, color = INK)
             Text(t.body.ifBlank { "الرسالة دي جاية من رقم تاني، النص الأصلي موجود على موبايله." }, Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Th.card).padding(14.dp), fontSize = 12.sp, color = Th.c(0xFF3D5A54), lineHeight = 22.sp)
             if (t.party.isNotBlank()) { val ac = LocalContext.current; var ad by remember { mutableStateOf(false) }; var an by remember { mutableStateOf(Alias.apply(t.party)) }
