@@ -99,11 +99,9 @@ fun ReconcileCard(list: List<Tx>) {
     val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
-        g.forEach { Text("${it.wallet}${if (it.account.isNotEmpty()) " (حساب/كارت ****${it.account})" else ""}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ${Reconcile.hint(it)} (تقريبي، الرسوم ممكن تأثر).".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)); TextButton(onClick = { GapDismiss.dismiss(ctx0, it); dtick++ }) { Text("تجاهل الفرق ده", fontSize = 11.sp) } }
+        g.forEach { Text("${it.wallet}${if (it.account.isNotEmpty()) " (حساب/كارت المنتهي بـ ${it.account})" else ""}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ${Reconcile.hint(it)} (تقريبي، الرسوم ممكن تأثر).".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)); val nrv = Reconcile.pendingReview(it, ReviewStore.load(ctx0)); if (nrv > 0) Text("فيه $nrv رسالة في \"محتاج مراجعة\" في نفس الفترة، ممكن تكون هي السبب. راجعها الأول.", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); TextButton(onClick = { GapDismiss.dismiss(ctx0, it); dtick++ }) { Text("تجاهل الفرق ده", fontSize = 11.sp) } }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        val rv = remember(g) { ReviewStore.load(ctx) }
-        g.forEach { gp -> val n = Reconcile.pendingReview(gp, rv); if (n > 0) Text("${gp.wallet}: فيه $n رسالة في \"محتاج مراجعة\" في نفس الفترة، ممكن تكون هي السبب. راجعها الأول.", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)) }
         ImportGapAction(ImportRun.state.value) {
             ImportRun.gapWalletsBefore = g.map { it.wallet }.toSet()
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
