@@ -47,7 +47,7 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
   const enc = txt => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', KEY, iv); const e = Buffer.concat([c.update(txt, 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), e]).toString('base64'); };
 
   let r = await j('GET', '/health');
-  check('health reports ok and the build marker', r.code === 200 && r.body.ok === true && r.body.build === '1.100.0', r);
+  check('health reports ok and the build marker', r.code === 200 && r.body.ok === true && r.body.build === '1.101.0', r);
   r = await j('POST', '/api/v1/auth/register', { email: 'plain@example.com', password: 'secret123' });
   const userToken = r.body.token;
   r = await j('POST', '/api/v1/auth/login', { email: 'admin@bcash.app', password: 'adminpass123' });
@@ -200,6 +200,9 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
   check('notes never appear in the user own profile', !JSON.stringify(r.body).includes('تاني'), r.body);
   r = await j('POST', '/api/v1/admin/users/export', null, A);
   check('export is CSV with a header, the user and the tags', r.code === 200 && typeof r.body === 'string' && r.body.includes('id,email,created') && r.body.includes('plain@example.com') && r.body.includes('VIP vip beta'), String(r.body).slice(0, 300));
+  r = await fetch(base + '/api/v1/admin/users/export', { method: 'POST', headers: { authorization: 'Bearer ' + A, accept: 'application/json' } });
+  const jb = await r.json();
+  check('export as JSON for the admin app carries the csv text and row count', r.status === 200 && typeof jb.csv === 'string' && jb.csv.includes('VIP vip beta') && jb.rows >= 1, jb);
   r = await j('POST', '/api/v1/admin/users/export', null, null);
   check('export without a token is 401', r.code === 401, r);
   r = await j('GET', '/api/v1/admin/users/' + uid + '/notes', null, null);

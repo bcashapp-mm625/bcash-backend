@@ -46,6 +46,9 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const head = ['id', 'email', 'created', 'blocked', 'tx_count', 'income', 'expense', 'subs_enabled', 'old_enabled', 'tags'];
     const lines = [head.join(',')].concat(r.rows.map(u => [u.id, u.email, u.created_at instanceof Date ? u.created_at.toISOString() : u.created_at, u.blocked, u.tx_count, Number(u.income), Number(u.expense), u.subs_enabled, u.old_enabled, (u.tags || []).join(' ')].map(cell).join(',')));
     req._auditMeta = JSON.stringify({ rows: r.rows.length });
-    res.set('content-type', 'text/csv; charset=utf-8').send('\ufeff' + lines.join('\r\n') + '\r\n');
+    const csv = '\ufeff' + lines.join('\r\n') + '\r\n';
+    // the admin app asks for JSON; a browser or script gets the raw CSV
+    if (String(req.headers.accept || '').includes('application/json')) return res.json({ csv, rows: r.rows.length });
+    res.set('content-type', 'text/csv; charset=utf-8').send(csv);
   }));
 };

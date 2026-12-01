@@ -138,7 +138,7 @@ fun AdminHome(onLogout: () -> Unit) {
 
             when (tab) {
                 0 -> Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("المستخدمين (${users.size})", color = Color.White, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); AInfo("المستخدمين", "كل الحسابات المسجلة. الأرقام جنب كل مستخدم (دخل/صرف/عمليات) من بياناته المرفوعة. المفتاح بيوقف الحساب أو يفعّله. اضغط على المستخدم لفتح تفاصيله.") }
+                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("المستخدمين (${users.size})", color = Color.White, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); AInfo("المستخدمين", "كل الحسابات المسجلة. الأرقام جنب كل مستخدم (دخل/صرف/عمليات) من بياناته المرفوعة. المفتاح بيوقف الحساب أو يفعّله. اضغط على المستخدم لفتح تفاصيله.") ; Spacer(Modifier.weight(1f)); TextButton(onClick = { scope.launch { val r = withContext(Dispatchers.IO) { runCatching { shareUsersCsv(ctx, Api.exportUsersCsv(ctx)) } }; r.onFailure { msg = it.message ?: "خطأ" } } }) { Text("⬇ CSV") } }
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(q, { q = it }, placeholder = { Text("ابحث بالإيميل") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
@@ -325,6 +325,7 @@ fun AdminHome(onLogout: () -> Unit) {
                         Text("الأرقام المضافة (${d.devices.size})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                         if (d.devices.isEmpty()) Text("مفيش أرقام لسه", fontSize = 12.sp, color = MUTED)
                     }
+                    item { UserNotesHost(d.u.id) }
                     item { if (d.recent.isNotEmpty()) Text("آخر العمليات (${d.recent.size})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
                     items(d.recent) { r -> Text(r, fontSize = 11.sp, color = MUTED, modifier = Modifier.padding(vertical = 2.dp)) }
                     items(d.devices) { v ->

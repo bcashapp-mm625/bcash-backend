@@ -163,6 +163,17 @@ object Api {
         return (0 until a.length()).map { a.getJSONObject(it).let { o -> Msg(o.getLong("id"), o.getBoolean("from_admin"), o.getString("body")) } }
     }
     fun sendMsg(c: Context, uid: String, body: String) { call(c, "/api/v1/admin/support/$uid", "POST", JSONObject().put("body", body), tk(c)) }
+    /** وسوم وملاحظة داخلية للمستخدم. الأدمن بس بيشوفها، مبتروحش لتطبيق المستخدم. */
+    fun userNotes(c: Context, id: String): Pair<List<String>, String> {
+        val o = call(c, "/api/v1/admin/users/$id/notes", "GET", null, tk(c))
+        val a = o.optJSONArray("tags")
+        return (0 until (a?.length() ?: 0)).map { a!!.getString(it) } to o.optString("note")
+    }
+    fun saveUserNotes(c: Context, id: String, tags: List<String>, note: String) {
+        call(c, "/api/v1/admin/users/$id/notes", "PUT", JSONObject().put("tags", org.json.JSONArray(tags)).put("note", note), tk(c))
+    }
+    /** ملف CSV بالمستخدمين (بيتسجل في سجل الأدمن). بيرجع النص. */
+    fun exportUsersCsv(c: Context): String = call(c, "/api/v1/admin/users/export", "POST", JSONObject(), tk(c)).optString("csv")
     fun deleteUser(c: Context, id: String, ban: Boolean) { call(c, "/api/v1/admin/users/$id" + if (ban) "?ban=1" else "", "DELETE", null, tk(c)) }
     data class Ver(val id: Int, val app: String, val name: String, val code: Int, val notes: String, val at: String)
     fun versions(c: Context): List<Ver> {

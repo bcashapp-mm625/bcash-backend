@@ -111,4 +111,15 @@ class AdminScreensRenderTest {
         }
         shot("s2b-typed-flags-flipped", 2860)
     }
+
+    @Test fun renderUserNotes() {
+        show(1100) { UserNotesCard("VIP, beta", "يفضل الدعم بالتليفون. اشتراكه متجدد يدوي.", "اتحفظ") { _, _ -> } }
+        shot("admin-notes", 1100)
+    }
+
+    @Test fun tagParsingCleansAndDedupes() {
+        org.junit.Assert.assertEquals(listOf("VIP", "beta", "x"), parseTags(" #VIP, beta،VIP\n x ,,"))
+        org.junit.Assert.assertEquals(12, parseTags((1..20).joinToString(",") { "t$it" }).size)
+        org.junit.Assert.assertEquals(emptyList<String>(), parseTags(" , ،\n"))
+    }
 }
