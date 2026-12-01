@@ -1,6 +1,6 @@
 B Cash 1.89.0
 
-- Home wallet balances now move with your transactions. Each wallet shows its last official balance plus the movements after it, and the total follows. A real balance message or "تحديث الرصيد" puts it back on the official figure. While the figure is calculated from movements it is marked تقديري.
+- Home wallet balances now move with your transactions. Each wallet shows its last official balance plus the movements after it, and the total follows. A real balance message or "تحديث الرصيد" puts it back on the official figure, and the time under each wallet name is the time of the last official balance.
 - Admin app: two new screens. "مراجعة القواعد" shows each staged rule with how many samples it matches, how many conflict, and a safety check, then activates a set only after you confirm you reviewed it, or rejects it, or rolls back to the previous version. "أعلام مدعومة" edits two keys only: parser_rules_enabled and feed_interval_sec (15 to 300 seconds).
 - The feed interval flag now does something. The app fetches admin notifications and the account's other-phone transactions at the interval the admin sets (15 to 300 seconds, default 15). The value is re-read from the server every 10 minutes and cached, so the service keeps its interval with no internet.
 

@@ -49,13 +49,12 @@ fun BalanceCard(local: Boolean) {
     val fmt = remember { SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.card).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("أرصدة المحافظ", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); InfoDot("أرصدة المحافظ", "الرقم = آخر رصيد رسمي وصل من رسالة أو من تحديث الرصيد، وبعده كل حركة من المحفظة دي بتتخصم أو تتضاف عليه. لو مكتوب «تقديري» يبقى الرقم محسوب من الحركات، وأول ما توصل رسالة فيها رصيد حقيقي بيرجع يتثبت عليه. بتظهر بس المحافظ اللي أضفتها.")
+            Text("أرصدة المحافظ", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); InfoDot("أرصدة المحافظ", "الرقم = آخر رصيد رسمي وصل من رسالة أو من تحديث الرصيد، وبعده كل حركة من المحفظة دي بتتخصم أو تتضاف عليه. التاريخ تحت الاسم هو وقت آخر رصيد رسمي وصل. أول ما توصل رسالة فيها رصيد حقيقي الرقم بيرجع يتثبت عليه. بتظهر بس المحافظ اللي أضفتها.")
             TextButton(onClick = { pick = true }) { Text("تحديث الرصيد") }
         }
         if (bal.isEmpty()) Text("لسه مفيش رصيد. اضغط تحديث الرصيد واطلب الكود، ولما توصلك رسالة الرصيد هتتسجل لوحدها.", fontSize = 11.sp, color = Color.Gray)
         if (bal.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("الإجمالي", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            if (bal.keys.any { est[it]?.third == true }) Text("تقديري", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(end = 6.dp))
             Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, bal.keys.sumOf { est[it]?.first ?: bal[it]?.first ?: 0.0 })), fontWeight = FontWeight.ExtraBold)
         }
         bal.entries.sortedBy { it.key }.forEach { (w, v) ->
@@ -63,7 +62,7 @@ fun BalanceCard(local: Boolean) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(w, fontWeight = FontWeight.SemiBold)
-                    Text((if (e.third) "تقديري · آخر رصيد " else "آخر تحديث ") + fmt.format(Date(e.second)), fontSize = 10.sp, color = Color.Gray)
+                    Text("آخر تحديث " + fmt.format(Date(e.second)), fontSize = 10.sp, color = Color.Gray)
                 }
                 Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, e.first)), fontWeight = FontWeight.ExtraBold, color = Color(0xFF0E9A6B))
             }
