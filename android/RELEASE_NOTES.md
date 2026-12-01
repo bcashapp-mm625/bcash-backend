@@ -1,8 +1,9 @@
-B Cash 1.87.0
+B Cash 1.88.0
 
-- Possible-duplicate review: you decide. "Same operation, exclude the extra" or "two different operations, keep both". Nothing is deleted, and you can undo.
-- "Why was it counted this way?" on the transaction details.
-- Sync line: the last time the upload finished without error, and how many rows were recorded after it (a local count, not server confirmation).
-- Review list holds 200 messages and tells you if older ones were dropped. A message the app can't read no longer changes your balance before you decide.
+- Review decisions and balance: a message the app can't read no longer changes your balance before you decide. The balance is applied only after you choose, and a save that fails leaves nothing half-applied.
+- Excluded rows no longer affect the tools and insights totals. Your backup/export still contains every row, excluded ones included.
+- Remote parser rules now load from the correct API route, but they stay staged and off. No rule runs until a reviewed set is explicitly enabled on the phone.
+
+Still not delivered: the admin flags tab has no working switch in the app yet, and admin classification work does not flow back into the app. Only two flag keys are understood (parser_rules_enabled, feed_interval_sec) and neither is wired to anything.
 
 Limits: exclusions are saved on this phone only. They do not delete the copy on the server and do not clean up other devices or the account. Rows already uploaded stay on the server.
