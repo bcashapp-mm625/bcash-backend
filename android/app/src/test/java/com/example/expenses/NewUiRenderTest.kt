@@ -3,6 +3,7 @@ package com.example.expenses
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,7 +45,9 @@ class NewUiRenderTest {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun splitBill() = shot("ui-split", 1500) { SplitBillBody("450", "3", "10", "أحمد، منى") { _, _ -> } }
+    @Test fun splitBill() = shot("ui-split", 1500) {
+        androidx.compose.foundation.layout.Box(Modifier.width(320.dp).height(560.dp)) { SplitBillBody("450", "3", "10", "أحمد، منى") { _, _ -> } }
+    }
 
     @Test fun receiptEmptyAndWithPhoto() {
         val b = Bitmap.createBitmap(900, 1200, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFFEFE6D2.toInt()); android.graphics.Canvas(it).drawRect(100f, 100f, 800f, 160f, android.graphics.Paint().apply { color = 0xFF555555.toInt() }) }

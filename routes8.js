@@ -38,9 +38,11 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   // CSV cells starting with = + - @ are prefixed so Excel does not run them as formulas.
   const cell = v => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   app.post('/api/v1/admin/users/export', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
-    await ensure();
+    // export must not depend on the notes table: if it cannot be created, export without tags
+    const hasNotes = await ensure().then(() => true, () => false);
     const r = await pool.query(
-      'select u.id, u.email, u.created_at, u.blocked, u.tx_count, u.income, u.expense, u.subs_enabled, u.old_enabled, coalesce(n.tags, \'{}\') as tags from users u left join admin_user_notes n on n.user_id=u.id order by u.created_at desc limit 20000');
+      hasNotes ? 'select u.id, u.email, u.created_at, u.blocked, u.tx_count, u.income, u.expense, u.subs_enabled, u.old_enabled, coalesce(n.tags, \'{}\') as tags from users u left join admin_user_notes n on n.user_id=u.id order by u.created_at desc limit 20000'
+        : 'select u.id, u.email, u.created_at, u.blocked, u.tx_count, u.income, u.expense, u.subs_enabled, u.old_enabled from users u order by u.created_at desc limit 20000');
     const head = ['id', 'email', 'created', 'blocked', 'tx_count', 'income', 'expense', 'subs_enabled', 'old_enabled', 'tags'];
     const lines = [head.join(',')].concat(r.rows.map(u => [u.id, u.email, u.created_at instanceof Date ? u.created_at.toISOString() : u.created_at, u.blocked, u.tx_count, Number(u.income), Number(u.expense), u.subs_enabled, u.old_enabled, (u.tags || []).join(' ')].map(cell).join(',')));
     req._auditMeta = JSON.stringify({ rows: r.rows.length });
