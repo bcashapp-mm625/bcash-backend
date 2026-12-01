@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -121,5 +122,25 @@ class AdminScreensRenderTest {
         org.junit.Assert.assertEquals(listOf("VIP", "beta", "x"), parseTags(" #VIP, beta،VIP\n x ,,"))
         org.junit.Assert.assertEquals(12, parseTags((1..20).joinToString(",") { "t$it" }).size)
         org.junit.Assert.assertEquals(emptyList<String>(), parseTags(" , ،\n"))
+    }
+
+    @Test fun renderUserNotesPhoneWindow() {
+        val d = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h900dp-xxhdpi")
+        rule.setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF3DDC97), surface = Color(0xFF0E1726), background = Color(0xFF0E1726), onSurface = Color.White)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1726)) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Column(Modifier.padding(16.dp)) { UserNotesCard("VIP, beta", "يفضل الدعم بالتليفون. اشتراكه متجدد يدوي.", "اتحفظ") { _, _ -> } }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).also { it.drawColor(android.graphics.Color.WHITE); v.draw(it) }
+        File(out, "admin-notes-window.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "measure-admin.txt").writeText("w=${v.width} h=${v.height} density=${rule.activity.resources.displayMetrics.density}\n")
     }
 }
