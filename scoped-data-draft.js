@@ -4,6 +4,8 @@
 class ScopedDataDraft {
  constructor(pool,access){this.pool=pool;this.access=access;}
  async scope(user,installation,alias=''){
+  // The alias is pasted into SQL text, so it must never carry caller-supplied syntax.
+  if(alias&&!/^[A-Za-z_][A-Za-z0-9_]{0,15}$/.test(alias))throw Error('invalid_alias');
   const s=await this.access.visibleSources({user,installation});
   const p=alias?alias+'.':'';
   if(s.legacyMode)return {sql:p+'user_id=$1',params:[user]};
