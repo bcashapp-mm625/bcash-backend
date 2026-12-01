@@ -73,12 +73,13 @@ fun ReadScopeScreen(onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
         }
         Text("إيه اللي بيتقري من رسايلك", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), fontSize = 18.sp)
-        Text("كل اللي تحت ده متولّد من كود التطبيق نفسه، مش كلام مكتوب بالإيد.", fontSize = 11.sp, color = Color(0xFF6B7A76))
+        Text("قايمة المصادر متولّدة من كود التطبيق نفسه، مش مكتوبة بالإيد، والباقي بيوصف اللي الكود بيعمله فعلًا.", fontSize = 11.sp, color = Color(0xFF6B7A76))
         Spacer(Modifier.height(10.dp))
 
         SectionCard("المصادر اللي بتتقرا (${ReadScope.sources.size})") {
             ReadScope.sources.forEach { s -> Text("• ${s.label} — ${s.kind}", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
             Text("أي مرسل تاني تختاره بنفسك من \"إضافة بنك أو مصدر\" بيتقرا كمان.", fontSize = 11.sp, color = Color(0xFF6B7A76), modifier = Modifier.padding(top = 4.dp))
+            Text("التطبيق بيستقبل كل رسالة SMS على الموبايل عشان يعرف إذا كانت عملية. اللي جاي من مصدر مش في القايمة دي مش بيتسجل في محفظة، وبيظهر في \"رسائل غير مضافة\" لو فيه عملية اتقرت.", fontSize = 11.sp, color = Color(0xFF6B7A76), modifier = Modifier.padding(top = 4.dp))
         }
         SectionCard("بيتسجل مع كل عملية") {
             ReadScope.recorded.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
@@ -94,7 +95,7 @@ fun ReadScopeScreen(onBack: () -> Unit) {
             ReadScope.ignored.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text("مفيش قراءة لأي رسالة من مرسل مش في القايمة دي ومش مختاره بنفسك.", fontSize = 10.sp, color = Color(0xFF6B7A76))
+        Text("القراءة كلها على الموبايل. اللي بيتبعت للسيرفر هو اللي مكتوب فوق بس.", fontSize = 10.sp, color = Color(0xFF6B7A76))
     }
 }
 
