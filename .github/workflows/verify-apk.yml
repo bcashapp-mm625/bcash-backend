@@ -2,21 +2,28 @@ name: Verify APK signatures
 on:
   push:
     branches: [verify-apk]
+  workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: "46555295655"
     steps:
-      - name: Download published APKs
+      - name: Download the 1.88.0 build artifact (before publishing)
+        run: |
+          gh run download "$RUN_ID" --repo "${{ github.repository }}" --name apks -D apks
+          ls -l apks
+          sha256sum apks/*.apk
+      - name: Download the published 1.87.0 APKs for signer comparison
         run: |
           B=https://github.com/bcashapp-mm625/bcash-backend/releases/download
           curl -fsSL -o u187.apk $B/v1.87.0/BCash-1.87.0-user.apk
           curl -fsSL -o a187.apk $B/v1.87.0/BCash-1.87.0-admin.apk
-          curl -fsSL -o u186.apk $B/v1.86.0/BCash-1.86.0-user.apk
-          curl -fsSL -o a186.apk $B/v1.86.0/BCash-1.86.0-admin.apk
-          sha256sum *.apk
       - name: apksigner verify
         run: |
           AS=$(ls -d $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1); echo "using $AS"
-          for f in u187 a187 u186 a186; do echo "== $f"; $AS verify --verbose --print-certs $f.apk 2>&1 | grep -E 'Verifies|Verified using|certificate SHA-256|DN:|ERROR|WARNING' ; done
+          for f in apks/BCash-1.88.0-user.apk apks/BCash-1.88.0-admin.apk u187.apk a187.apk; do echo "== $f"; $AS verify --verbose --print-certs "$f" 2>&1 | grep -E 'Verifies|Verified using|certificate SHA-256|DN:|ERROR|WARNING'; done
