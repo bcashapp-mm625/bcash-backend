@@ -74,7 +74,7 @@ class AdminMockupsRenderTest {
                         Text(if (r.type == "IN") "دخل" else "صرف", fontSize = 11.sp, color = mint, fontWeight = FontWeight.SemiBold)
                     }
                     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(r.rx, fontSize = 11.sp, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Left)
+                        Text("\u2066" + r.rx + "\u2069", fontSize = 11.sp, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Left)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("مبلغ: مجموعة ${r.amount}", fontSize = 11.sp, color = muted)
