@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,5 +61,29 @@ class NewUiRenderTest {
             androidx.compose.foundation.layout.Spacer(Modifier.padding(20.dp))
             TabItem("🏠", "الرئيسية", true) {}
         }
+    }
+
+    /** تشخيص: بنقيس عرض حقول الكتابة بالأرقام بدل ما نخمّن من الصورة. */
+    @Test fun measureTextFields() {
+        val sb = StringBuilder()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) {
+                Column(Modifier.width(390.dp).background(Color.White)) {
+                    androidx.compose.foundation.layout.Box(Modifier.width(300.dp).height(20.dp).background(Color.Red).testTag("box300"))
+                    androidx.compose.material3.OutlinedTextField("a", {}, label = { androidx.compose.material3.Text("x") }, singleLine = true, modifier = Modifier.width(300.dp).testTag("tf_width300"))
+                    androidx.compose.material3.OutlinedTextField("a", {}, label = { androidx.compose.material3.Text("x") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("tf_fill"))
+                    androidx.compose.material3.OutlinedTextField("a", {}, singleLine = true, modifier = Modifier.testTag("tf_plain"))
+                    androidx.compose.material3.Text("نص عادي طويل شوية عشان نشوف هل بيتقص", modifier = Modifier.testTag("text"))
+                }
+            }
+        }
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        sb.append("decor measured=${v.measuredWidth}x${v.measuredHeight} width=${v.width} density=${rule.activity.resources.displayMetrics.density}\n")
+        for (t in listOf("box300", "tf_width300", "tf_fill", "tf_plain", "text")) {
+            val n = rule.onNodeWithTag(t).fetchSemanticsNode()
+            sb.append("$t bounds=${n.boundsInRoot} size=${n.size}\n")
+        }
+        File(out, "measure.txt").writeText(sb.toString())
     }
 }
