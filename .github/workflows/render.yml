@@ -15,6 +15,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository/org/robolectric, key: robolectric-android-all-14 }
       - run: sudo apt-get install -y fonts-noto-core fonts-dejavu-core >/dev/null 2>&1 || true
       - run: gradle :app:testDebugUnitTest --tests 'com.example.expenses.DupReview*' --no-daemon
       - if: always()
