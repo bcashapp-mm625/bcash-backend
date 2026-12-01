@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         Notify.ensure(this)
         RemoteRules.load(this)
         Thread { RemoteRules.refresh(applicationContext) }.start()
-        Thread { runCatching { kotlinx.coroutines.runBlocking { Importer.rescan(applicationContext); Importer.dedupeExisting(applicationContext); Digest.maybe(applicationContext) } } }.start()
+        Thread { runCatching { kotlinx.coroutines.runBlocking { Importer.rescan(applicationContext); Importer.dedupeExisting(applicationContext); Digest.maybe(applicationContext); Receipts.prune(applicationContext, AppDb.get(applicationContext).dao().snapshot()) } } }.start()
         AppLock.onStart(this, true)
         CatRules.load(this)
         CrashLog.install(this)

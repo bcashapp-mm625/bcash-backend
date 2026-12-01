@@ -47,4 +47,31 @@ class ReceiptsTest {
         assertFalse(Receipts.save(ctx, t2) { null })
         Receipts.remove(ctx, t1)
     }
+
+    @Test fun pruneRemovesOnlyPhotosWithNoMatchingTransaction() {
+        Receipts.clearAll(ctx)
+        assertTrue(Receipts.save(ctx, t1) { ByteArrayInputStream(png(200, 100)) })
+        assertTrue(Receipts.save(ctx, t2) { ByteArrayInputStream(png(200, 100)) })
+        // t1 اتحذفت، t2 لسه موجودة
+        assertEquals(1, Receipts.prune(ctx, listOf(t2.copy(id = 77))))
+        assertFalse(Receipts.has(ctx, t1)); assertTrue(Receipts.has(ctx, t2))
+    }
+
+    @Test fun undoKeepsThePhotoBecauseTheKeyIsTheSame() {
+        Receipts.clearAll(ctx)
+        assertTrue(Receipts.save(ctx, t1) { ByteArrayInputStream(png(200, 100)) })
+        // الاسترجاع بيدخل نفس العملية بـ id جديد: نفس (التاريخ، المبلغ، المرسل)
+        assertEquals(0, Receipts.prune(ctx, listOf(t1.copy(id = 12345))))
+        assertTrue(Receipts.has(ctx, t1))
+    }
+
+    @Test fun deleteAllAndEmptyDatabaseClearEverythingIncludingStrayFiles() {
+        Receipts.clearAll(ctx)
+        assertTrue(Receipts.save(ctx, t1) { ByteArrayInputStream(png(200, 100)) })
+        assertTrue(Receipts.save(ctx, t2) { ByteArrayInputStream(png(200, 100)) })
+        java.io.File(Receipts.file(ctx, t1).parentFile, "stray.tmp").writeText("x")
+        assertEquals(3, Receipts.clearAll(ctx))
+        assertFalse(Receipts.has(ctx, t1)); assertFalse(Receipts.has(ctx, t2))
+        assertEquals(0, Receipts.clearAll(ctx))
+    }
 }

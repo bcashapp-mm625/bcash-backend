@@ -353,6 +353,8 @@ fun Home(onLogout: () -> Unit) {
             }
             selected.clear(); selMode = false; detail = null
             info = "تم حذف ${mine.size} عملية"
+            // صور الإيصالات بتتمسح بعد مهلة الاسترجاع (9 ثواني) لو العملية ماتسترجعتش
+            scope.launch { kotlinx.coroutines.delay(10_000); withContext(Dispatchers.IO) { runCatching { Receipts.prune(ctx, dao.snapshot()) } } }
             if (!local) withContext(Dispatchers.IO) { runCatching { DupReview.visible(ctx, dao.snapshot()).let { v -> Api.pushTotals(ctx, v.filter { it.type == "IN" }.sumOf { it.amount }, v.filter { it.type == "OUT" }.sumOf { it.amount }, v.size) } } }
         }
     }
@@ -456,6 +458,7 @@ fun Home(onLogout: () -> Unit) {
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         dao.deleteAll()
+                        runCatching { Receipts.clearAll(ctx) }
                         if (!local) runCatching { Api.deleteRemote(ctx, null, true); Api.pushTotals(ctx, 0.0, 0.0, 0) }
                     }
                     info = "تم حذف الكل"; selected.clear(); selMode = false

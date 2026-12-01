@@ -33,6 +33,17 @@ object Receipts {
         return has(c, t)
     }
 
+    /** بيمسح أي صورة مفيش عملية بتطابقها (حذف، استبعاد من القاعدة، ملف ناقص). الصورة بتتعرف بنفس مفتاح العملية، فاسترجاع عملية محذوفة بيرجّع صورتها. */
+    fun prune(c: Context, txs: Collection<Tx>): Int {
+        val keep = txs.map { name(it) }.toSet()
+        var n = 0
+        dir(c).listFiles()?.forEach { f -> if (f.name !in keep) { if (f.delete()) n++ } }
+        return n
+    }
+
+    /** مسح كل الصور (عند حذف كل العمليات). */
+    fun clearAll(c: Context): Int = prune(c, emptyList())
+
     fun remove(c: Context, t: Tx) { file(c, t).delete() }
     fun bitmap(c: Context, t: Tx): Bitmap? = if (has(c, t)) BitmapFactory.decodeFile(file(c, t).path) else null
 }
