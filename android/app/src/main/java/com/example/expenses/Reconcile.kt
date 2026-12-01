@@ -88,7 +88,7 @@ fun ReconcileCard(list: List<Tx>) {
             ImportRun.gapWalletsBefore = g.map { it.wallet }.toSet()
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 ImportRun.state.value = ImportState.Failed("إذن الرسائل مش مفعل. فعّله من الإعدادات واضغط تاني")
-            } else scope.launch { ImportRun.run { p -> Importer.importInbox(ctx.applicationContext, 2000, p) } }
+            } else scope.launch { val sk = java.util.concurrent.ConcurrentHashMap<String, Int>(); ImportRun.run({ sk.toMap() }) { p -> Importer.importInbox(ctx.applicationContext, 2000, p, sk) } }
         }
     }
 }

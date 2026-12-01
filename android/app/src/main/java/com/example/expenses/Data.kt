@@ -56,6 +56,15 @@ object Importer {
         return true
     }
 
+    /** سبب التخطي بالتصنيف بس (للعرض). مبيأثرش على اللي بيتحفظ. */
+    fun skipKey(body: String): String = when (Classifier.classify(body)) {
+        Kind.OTP, Kind.PROMO -> "ad"
+        Kind.FAILED -> "failed"
+        Kind.BALANCE -> "balance"
+        Kind.OTHER -> "other"
+        Kind.TRANSACTION -> "dupOrReview"
+    }
+
     private val saveLock = kotlinx.coroutines.sync.Mutex()
     /** Same source timestamp, sender and body only. Distinct timestamps are distinct messages. */
     const val DUP_WINDOW_MS = 0L
@@ -128,7 +137,7 @@ object Importer {
         return bad.size
     }
 
-    suspend fun importInbox(c: Context, limit: Int = 2000, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
+    suspend fun importInbox(c: Context, limit: Int = 2000, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }, skips: MutableMap<String, Int>? = null): Int {
         var n = 0
         val cur = c.contentResolver.query(
             Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date", "date_sent"), null, null, "date DESC"
@@ -144,7 +153,9 @@ object Importer {
                 // Use the matching inbox sent-time column when supplied by Android.
                 val sent = it.getLong(3)
                 val sourceTime = if (sent > 0) sent else it.getLong(2)
-                if (save(c, it.getString(0) ?: "", it.getString(1) ?: "", sourceTime, it.getLong(2)) != null) n++
+                val body = it.getString(1) ?: ""
+                if (save(c, it.getString(0) ?: "", body, sourceTime, it.getLong(2)) != null) n++
+                else skips?.let { m -> val key = skipKey(body); m[key] = (m[key] ?: 0) + 1 }
             }
             onProgress(k, total)
         }

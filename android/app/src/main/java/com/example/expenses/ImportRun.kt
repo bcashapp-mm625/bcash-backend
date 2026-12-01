@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 sealed class ImportState {
     object Idle : ImportState()
     data class Running(val done: Int, val total: Int) : ImportState()
-    data class Done(val newCount: Int, val scanned: Int) : ImportState()
+    data class Done(val newCount: Int, val scanned: Int, val skips: Map<String, Int> = emptyMap()) : ImportState()
     data class Failed(val reason: String) : ImportState()
 }
 
@@ -35,6 +35,16 @@ object ImportRun {
     var gapWalletsBefore: Set<String> = emptySet()
 
     fun closedWallets(before: Set<String>, now: Set<String>): List<String> = (before - now).sorted()
+
+    fun skipLine(m: Map<String, Int>): String {
+        val parts = ArrayList<String>()
+        m["ad"]?.takeIf { it > 0 }?.let { parts.add("$it إعلان أو رمز تحقق") }
+        m["failed"]?.takeIf { it > 0 }?.let { parts.add("$it عملية فاشلة") }
+        m["balance"]?.takeIf { it > 0 }?.let { parts.add("$it رسالة رصيد بس") }
+        m["other"]?.takeIf { it > 0 }?.let { parts.add("$it رسالة مش مالية") }
+        m["dupOrReview"]?.takeIf { it > 0 }?.let { parts.add("$it اتسجلت قبل كده أو في المراجعة") }
+        return if (parts.isEmpty()) "" else "اللي اتخطيناه: " + parts.joinToString("، ")
+    }
 
     fun label(s: ImportState): String = when (s) {
         is ImportState.Idle -> ""
@@ -46,7 +56,7 @@ object ImportRun {
     fun fraction(s: ImportState.Running): Float = if (s.total <= 0) 0f else (s.done.toFloat() / s.total).coerceIn(0f, 1f)
 
     /** بيشغّل الاستيراد (مرة واحدة في نفس الوقت) ويحدّث الحالة. [import] بيرجّع عدد الجديد. */
-    suspend fun run(import: suspend ((Int, Int) -> Unit) -> Int) {
+    suspend fun run(skips: () -> Map<String, Int> = { emptyMap() }, import: suspend ((Int, Int) -> Unit) -> Int) {
         if (state.value is ImportState.Running) return
         state.value = ImportState.Running(0, 0)
         var scanned = 0
@@ -54,7 +64,7 @@ object ImportRun {
             val n = withContext(Dispatchers.IO) {
                 import { d, t -> scanned = d; state.value = ImportState.Running(d, t) }
             }
-            state.value = ImportState.Done(n, scanned)
+            state.value = ImportState.Done(n, scanned, skips())
         } catch (e: Throwable) {
             state.value = ImportState.Failed(e.message ?: "خطأ غير معروف")
         }
@@ -86,6 +96,7 @@ fun ImportStatus(state: ImportState) {
             Spacer(Modifier.height(4.dp))
             Text(ImportRun.label(state), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 color = if (state is ImportState.Failed) Color(0xFFC62828) else Color(0xFF9A4A00))
+            if (state is ImportState.Done) ImportRun.skipLine(state.skips).takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 11.sp, color = Color(0xFF667085)) }
         }
     }
 }

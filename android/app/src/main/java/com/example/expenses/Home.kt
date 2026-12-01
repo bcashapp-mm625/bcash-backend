@@ -301,7 +301,8 @@ fun Home(onLogout: () -> Unit) {
     val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) scope.launch {
             ImportRun.gapWalletsBefore = emptySet()
-            ImportRun.run { p -> Importer.importInbox(ctx.applicationContext, 2000, p) }
+            val sk = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            ImportRun.run({ sk.toMap() }) { p -> Importer.importInbox(ctx.applicationContext, 2000, p, sk) }
             info = ImportRun.label(ImportRun.state.value)
             refresh()
             sync()

@@ -42,4 +42,18 @@ class ImportRunTest {
         assertTrue(ImportRun.closedWallets(setOf("CIB"), setOf("CIB")).isEmpty())
         assertTrue(ImportRun.closedWallets(emptySet(), emptySet()).isEmpty())
     }
+    @Test fun skipKeyForOtpIsAd() {
+        assertEquals("ad", Importer.skipKey("Your OTP is 556677. Do not share it with anyone"))
+        assertEquals("ad", Importer.skipKey("كود التحقق الخاص بك هو 482913. لا تشاركه مع أحد"))
+    }
+    @Test fun skipLineFormatsOnlyNonZero() {
+        assertEquals("", ImportRun.skipLine(emptyMap()))
+        assertEquals("", ImportRun.skipLine(mapOf("ad" to 0)))
+        assertEquals("اللي اتخطيناه: 4 إعلان أو رمز تحقق، 2 اتسجلت قبل كده أو في المراجعة", ImportRun.skipLine(mapOf("dupOrReview" to 2, "ad" to 4)))
+    }
+    @Test fun doneCarriesSkips() {
+        ImportRun.state.value = ImportState.Idle
+        runBlocking { ImportRun.run({ mapOf("ad" to 3) }) { 1 } }
+        assertEquals(ImportState.Done(1, 0, mapOf("ad" to 3)), ImportRun.state.value)
+    }
 }

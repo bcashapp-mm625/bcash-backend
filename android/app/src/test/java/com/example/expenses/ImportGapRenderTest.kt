@@ -85,7 +85,7 @@ class ImportGapRenderTest {
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) {
                 Column(Modifier.width(390.dp).background(Color.White).padding(16.dp)) {
-                    listOf<ImportState>(ImportState.Idle, ImportState.Running(0, 0), ImportState.Running(850, 2000), ImportState.Done(7, 2000), ImportState.Done(0, 2000), ImportState.Failed("إذن الرسائل مش مفعل")).forEach {
+                    listOf<ImportState>(ImportState.Idle, ImportState.Running(0, 0), ImportState.Running(850, 2000), ImportState.Done(7, 2000, mapOf("ad" to 1180, "balance" to 40, "dupOrReview" to 773)), ImportState.Done(0, 2000), ImportState.Failed("إذن الرسائل مش مفعل")).forEach {
                         Text(it.toString().take(40), fontSize = 10.sp, color = Color(0xFF667085))
                         ImportGapAction(it) {}
                     }
