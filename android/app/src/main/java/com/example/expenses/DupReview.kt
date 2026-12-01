@@ -31,8 +31,10 @@ object DupReview {
 
     /** Visible status when a write failed or stored state is corrupt, so hidden rows never silently return to totals. */
     val notice = mutableStateOf<String?>(null)
+    /** Test hook to force a failed preferences write. */
+    @Volatile var commitOverride: ((android.content.SharedPreferences.Editor) -> Boolean)? = null
     private fun write(c: Context, ids: Set<Long>): Boolean {
-        val ok = runCatching { sp(c).edit().putStringSet("x", ids.map { it.toString() }.toSet()).commit() }.getOrDefault(false)
+        val ok = runCatching { val ed = sp(c).edit().putStringSet("x", ids.map { it.toString() }.toSet()); commitOverride?.invoke(ed) ?: ed.commit() }.getOrDefault(false)
         notice.value = if (ok) null else "مقدرناش نحفظ قرارك. العملية لسه محسوبة زي ما كانت، جرّب تاني."
         if (ok) tick.value++
         return ok

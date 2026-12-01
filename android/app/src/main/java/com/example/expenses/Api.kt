@@ -268,15 +268,20 @@ object Api {
         }
     }
 
-    fun remoteTx(c: Context, phone: String?): Triple<List<RTx>, Double, Double> {
-        val q = "/api/v1/transactions?limit=300" + if (!phone.isNullOrBlank()) "&phone=" + java.net.URLEncoder.encode(phone, "UTF-8") else ""
-        val r = call(c, q, "GET", null, tok(c))
+    /** Production decoding of the /transactions response; kept separate so it can be tested with synthetic JSON. */
+    fun parseTxItems(r: org.json.JSONObject): List<RTx> {
         val arr = r.optJSONArray("items") ?: org.json.JSONArray()
-        val l = (0 until arr.length()).map {
+        return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             val ts = try { java.time.Instant.parse(o.getString("ts")).toEpochMilli() } catch (_: Exception) { 0L }
             RTx(o.optLong("seq"), o.optString("phone"), o.optDouble("amount"), o.optString("kind"), o.optString("party"), o.optString("sender"), ts, o.optString("cid"))
         }
+    }
+
+    fun remoteTx(c: Context, phone: String?): Triple<List<RTx>, Double, Double> {
+        val q = "/api/v1/transactions?limit=300" + if (!phone.isNullOrBlank()) "&phone=" + java.net.URLEncoder.encode(phone, "UTF-8") else ""
+        val r = call(c, q, "GET", null, tok(c))
+        val l = parseTxItems(r)
         return Triple(l, r.optDouble("income", 0.0), r.optDouble("expense", 0.0))
     }
 

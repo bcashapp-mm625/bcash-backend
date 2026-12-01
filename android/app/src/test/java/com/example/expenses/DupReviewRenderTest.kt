@@ -96,4 +96,36 @@ class DupReviewRenderTest {
         rule.onNodeWithText("فيه 1 قرار", substring = true).assertExists()
         shot("05-corrupt-notice")
     }
+
+    @Test fun failedWriteIsNotSuccessAndVisible() {
+        DupReview.commitOverride = { false }
+        try {
+            show(); rule.waitForIdle()
+            rule.onNodeWithText("نفس العملية، استبعد الزيادة").performClick(); rule.waitForIdle()
+            assertTrue(DupReview.excluded(ctx).isEmpty())
+            assertEquals(2, DupReview.visible(ctx, runBlocking { AppDb.get(ctx).dao().snapshot() }).size)
+            rule.onNodeWithText("مقدرناش نحفظ قرارك", substring = true).assertExists()
+            shot("07-write-failed")
+        } finally { DupReview.commitOverride = null }
+    }
+
+    @Test fun productionJsonDecodingKeepsCidAndSuppressesEcho() {
+        val raw = runBlocking { AppDb.get(ctx).dao().snapshot() }
+        val ex = raw[1]
+        val json = org.json.JSONObject().put("items", org.json.JSONArray().put(org.json.JSONObject()
+            .put("seq", 11).put("phone", "").put("amount", 250.0).put("kind", "OUT").put("party", "").put("sender", "SYNTH")
+            .put("ts", "2023-11-14T22:19:20Z").put("cid", Api.cid(ex))))
+        val items = Api.parseTxItems(json)
+        assertEquals(1, items.size); assertEquals(Api.cid(ex), items[0].cid); assertEquals("OUT", items[0].type)
+        DupReview.exclude(ctx, ex.id)
+        assertEquals(1, SourceMerge.merge(DupReview.visible(ctx, raw), items, raw).size)
+    }
+
+    @Test fun whyForRecognizedWalletMessage() {
+        val body = "تم تحويل ١٠٠ جنيه إلى أحمد. رصيدك ٣٠٠ جنيه"
+        rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) { Column(Modifier.width(390.dp)) { TxWhy(Tx(amount = 100.0, type = "OUT", party = "أحمد", sender = "SYNTH-WALLET", body = body, date = 1_700_000_000_000L)) } } }
+        rule.waitForIdle()
+        assertTrue(Diag.explain("SYNTH-WALLET", body).any { it.contains("صرف") })
+        shot("06-why-wallet")
+    }
 }
