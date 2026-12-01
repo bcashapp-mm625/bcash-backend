@@ -124,9 +124,11 @@ class HomeHeroRenderTest {
         DupReview.exclude(ctx, big)
         show()
         awaitText(fmt(142_602.64) + " ج.م", 2)
+        val endGone = System.currentTimeMillis() + 20_000
+        while (count(fmt(90_000.0) + " ج.م") > 0 && System.currentTimeMillis() < endGone) { rule.waitForIdle(); Thread.sleep(50) }
         // بعد استبعاد حركة الـ 50,000: 140,000 + 2,602.64 = 142,602.64
-        assertEquals(2, count(fmt(142_602.64) + " ج.م"))
-        assertEquals(0, count(fmt(90_000.0) + " ج.م"))
+        assertEquals("142,602.64 count", 2, count(fmt(142_602.64) + " ج.م"))
+        assertEquals("90,000 count", 0, count(fmt(90_000.0) + " ج.م"))
         shot("02-home-total-excluded")
     }
 }
