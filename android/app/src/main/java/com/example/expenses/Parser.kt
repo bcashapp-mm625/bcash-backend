@@ -8,8 +8,12 @@ object Parser {
     private val amountRx3 = Regex("""(?:خصم|موبايلك\s+ب)\s*(\d[\d,]*(?:\.\d+)?)""")
     private val toRx = Regex("""(?:إلى|الى)\s*:?\s*(\+?\d{8,}|[\p{L}][\p{L} .]{1,32})""")
     private val partyRx = Regex("""(?:من|إلى|الى|الي|to|from)\s*:?\s*(?:رقم\s*|الرقم\s*|المحفظة\s*)?(\+?\d{8,}|[\p{L}][\p{L} .]{1,32})""", RegexOption.IGNORE_CASE)
-    private val stopRx = Regex("""\s+(?:(?:رقم|بتاريخ|تاريخ|في|يوم|رصيدك|رصيد|الساعة|عبر|خلال|بنجاح|وتم|و|برقم|مبلغ|بمبلغ|عمولة|رسوم|المرجع|العملية|عملية)(?=[\s.،:]|$)|\d).*$""")
-    private fun clean(raw: String): String = raw.replace(stopRx, "").trim(' ', '.', ':', '،', '-').take(30)
+    private val stopRx = Regex("""\s+(?:(?:رقم|بتاريخ|تاريخ|في|يوم|رصيدك|رصيد|الساعة|عبر|خلال|بنجاح|وتم|و|برقم|مبلغ|بمبلغ|عمولة|رسوم|المرجع|العملية|عملية|(?i:balance|bal|avail|available|ref|reference))(?=[\s.،:]|$)|\d).*$""")
+    private val selfRx = Regex("^(?:محفظتك|حسابك|رصيدك|your account|your wallet|your card)$", RegexOption.IGNORE_CASE)
+    private fun clean(raw: String): String {
+        val c = raw.replace(stopRx, "").trim(' ', '.', ':', '،', '-').replace(Regex("^(?:محفظتك|حسابك|رصيدك)\\s+لصالح\\s+"), "").take(30)
+        return if (selfRx.matches(c)) "" else c
+    }
     private val outWords = listOf("سداد", "تسديد", "شحن", "تم خصم", "خصم", "دفع", "سحب", "قمت بتحويل", "تم تحويل", "تحويل", "شراء", "paid", "sent", "debited", "deducted", "withdraw", "purchase", "spent at", "spent on", "spent egp", "spent le")
     private val inWords = listOf("استرداد", "refund", "تم رد ", "رد مبلغ", "استلام", "استقبال", "تم اضافة", "تم إضافة", "اضافة مبلغ", "إضافة مبلغ", "استلمت", "استلم", "استقبل", "تم ايداع", "تم إيداع", "ايداع", "إيداع", "وارد", "received", "credited", "deposit")
 
