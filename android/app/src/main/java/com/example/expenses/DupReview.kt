@@ -72,6 +72,12 @@ object SyncStatus {
 fun DupReviewCard() {
     val ctx = LocalContext.current
     val raw by remember { AppDb.get(ctx).dao().all() }.collectAsState(initial = emptyList())
+    DupReviewCardContent(raw)
+}
+
+@Composable
+fun DupReviewCardContent(raw: List<Tx>) {
+    val ctx = LocalContext.current
     val onChanged = { }
     var tick by remember { mutableStateOf(0) }
     val pairs = remember(raw, tick) { DupReview.pending(ctx, raw) }

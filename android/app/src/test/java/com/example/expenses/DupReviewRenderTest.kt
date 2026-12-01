@@ -55,7 +55,7 @@ class DupReviewRenderTest {
 
     private fun show(fontScale: Float = 1f) = rule.setContent {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, fontScale)) {
-            Column(Modifier.width(390.dp)) { DupReviewCard(); TxWhy(tx(1_700_000_000_000L, "SYNTHETIC debit 250 EGP ref 1")) }
+            Column(Modifier.width(390.dp)) { DupReviewCardContent(runBlocking { AppDb.get(ctx).dao().snapshot() }); TxWhy(tx(1_700_000_000_000L, "SYNTHETIC debit 250 EGP ref 1")) }
         }
     }
 
