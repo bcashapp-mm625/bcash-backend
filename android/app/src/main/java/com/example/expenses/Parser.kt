@@ -10,7 +10,7 @@ object Parser {
     private val partyRx = Regex("""(?:من|إلى|الى|الي|to|from)\s*:?\s*(?:رقم\s*|الرقم\s*|المحفظة\s*)?(\+?\d{8,}|[\p{L}][\p{L} .]{1,32})""", RegexOption.IGNORE_CASE)
     private val stopRx = Regex("""\s+(?:(?:رقم|بتاريخ|تاريخ|في|يوم|رصيدك|رصيد|الساعة|عبر|خلال|بنجاح|وتم|و|برقم|مبلغ|بمبلغ|عمولة|رسوم|المرجع|العملية|عملية)(?=[\s.،:]|$)|\d).*$""")
     private fun clean(raw: String): String = raw.replace(stopRx, "").trim(' ', '.', ':', '،', '-').take(30)
-    private val outWords = listOf("سداد", "تسديد", "شحن", "تم خصم", "خصم", "دفع", "سحب", "قمت بتحويل", "تم تحويل", "تحويل", "شراء", "paid", "sent", "debited", "deducted", "withdraw", "purchase")
+    private val outWords = listOf("سداد", "تسديد", "شحن", "تم خصم", "خصم", "دفع", "سحب", "قمت بتحويل", "تم تحويل", "تحويل", "شراء", "paid", "sent", "debited", "deducted", "withdraw", "purchase", "spent at", "spent on", "spent egp", "spent le")
     private val inWords = listOf("استرداد", "refund", "تم رد ", "رد مبلغ", "استلام", "استقبال", "تم اضافة", "تم إضافة", "اضافة مبلغ", "إضافة مبلغ", "استلمت", "استلم", "استقبل", "تم ايداع", "تم إيداع", "ايداع", "إيداع", "وارد", "received", "credited", "deposit")
 
     private fun normalize(s: String) = s.map {

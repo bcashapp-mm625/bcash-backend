@@ -16,7 +16,7 @@ object Classifier {
     private val done = Regex(
         "تم (?:تنفيذ|شحن|استلام|استقبال|تحويل|خصم|ايداع|سحب|دفع|شراء|اضافه|سداد|الدفع|اضافه|تحصيل|ارسال|تسديد)|تمت (?:عمليه|عملية|الحوال|الحواله|الاضافه|العمليه|عمليه ناجحه)|" +
             "استلمت|استقبلت|وصلك|وصلتك|بعتلك|بعت لك|حولك|حوّلك|حول لك|ارسل لك|ارسل اليك|انت بعت|انت حولت|قمت ب(?:تحويل|ارسال|سحب|دفع|شراء|سداد)|ارسلت|حولت |دفعت|سحبت|اشتريت|خصم مبلغ|تم خصم|" +
-            "(?:credit|debit)\\s+(?:of\\s+)?(?:egp|le\\b)|تم (?:رد|استرداد)|استرداد مبلغ|رد مبلغ|refund(?:ed)?|received|credited|debited|deducted|sent|paid|withdrawn|purchase|transferred|deposit(?:ed)?|you have (?:sent|received)|successful|ايداع|إيداع|وارد|مدفوعات|عمليه ناجحه|سحب نقدي")
+            "(?:credit|debit)\\s+(?:of\\s+)?(?:egp|le\\b)|withdrawal\\s+of\\s+(?:egp|le\\b)|(?:egp|le)\\s*\\d[\\d,.]*\\s+spent\\s+(?:at|on)\\b|spent\\s+(?:egp|le)\\s*\\d[\\d,.]*\\s+(?:at|on)\\b|خصم\\s*\\d[\\d,.]*\\s*(?:جنيه|جنيها|ج\\.?م|egp)?\\s*(?:رسوم|مصاريف|عموله)|تم (?:رد|استرداد)|استرداد مبلغ|رد مبلغ|refund(?:ed)?|received|credited|debited|deducted|sent|paid|withdrawn|purchase|transferred|deposit(?:ed)?|you have (?:sent|received)|successful|ايداع|إيداع|وارد|مدفوعات|عمليه ناجحه|سحب نقدي")
     private val ref = Regex("رصيد|balance|رقم المرجع|مرجع|ref|reference|رقم العمليه|transaction id|txn")
     private val amountRx = Regex("\\d[\\d,]*(?:\\.\\d+)?\\s*(?:جنيه|جنيها|ج\\.?م|egp|le\\b|l\\.e)|(?:egp|le|l\\.e|مبلغ)\\s*:?\\s*\\d|خصم\\s*\\d")
 
