@@ -41,7 +41,8 @@ object Prefs {
     fun setDevice(c: Context, phone: String, label: String, id: String?) =
         sp(c).edit().putString("phone", phone).putString("dlabel", label).putString("device_id", id).apply()
     fun subsOn(c: Context): Boolean = sp(c).getBoolean("subs_on", true)
-    fun oldAllowed(c: Context): Boolean = true
+    /** الأدمن يقدر يقفل إظهار عمليات ما قبل التثبيت. الافتراضي مسموح، والظهور نفسه مقفول افتراضيًا. */
+    fun oldAllowed(c: Context): Boolean = RemoteFlags.cached(c).oldTxAllowed
     fun setFlags(c: Context, subs: Boolean, old: Boolean) = sp(c).edit().putBoolean("subs_on", subs).putBoolean("old_allowed", old).apply()
     fun showOld(c: Context): Boolean = sp(c).getBoolean("show_old", false)
     fun setShowOld(c: Context, v: Boolean) = sp(c).edit().putBoolean("show_old", v).apply()

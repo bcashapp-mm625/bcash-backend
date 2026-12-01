@@ -45,12 +45,23 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const q = await pool.query("select v from admin_settings where k='parser_rules'");
     try { return q.rowCount ? JSON.parse(q.rows[0].v) : []; } catch (e) { return []; }
   };
+  // Party names stay out of what phones receive unless an admin explicitly turns them on.
+  // Privacy-safe default: the staged set can carry a party group, the served copy does not.
+  const partyNamesAllowed = async () => {
+    // Missing table or unreadable value means "not allowed": the safe direction.
+    try {
+      const q = await pool.query("select v from feature_flags where k='parser_party_names'");
+      return q.rowCount ? ['1', 'true', 'on', 'yes'].includes(String(q.rows[0].v).trim().toLowerCase()) : false;
+    } catch (e) { return false; }
+  };
+  const withoutParty = (rules, allow) => allow ? rules : rules.map(r => { const c = Object.assign({}, r); delete c.party; return c; });
   // After the first reviewed activation (routes7), phones only receive the activated set.
   // Until then the saved set is served exactly as before, so deploying this changes nothing for existing installs.
   const readServedRules = async () => {
+    const allowParty = await partyNamesAllowed();
     const a = await pool.query("select v from admin_settings where k='parser_rules_active'");
-    if (a.rowCount) { try { const o = JSON.parse(a.rows[0].v); if (o && Array.isArray(o.rules)) return o.rules; } catch (e) { return []; } }
-    return readRules();
+    if (a.rowCount) { try { const o = JSON.parse(a.rows[0].v); if (o && Array.isArray(o.rules)) return withoutParty(o.rules, allowParty); } catch (e) { return []; } }
+    return withoutParty(await readRules(), allowParty);
   };
   app.get('/api/v1/parser-rules', apiLimiter, auth, wrap(async (req, res) => { res.json({ rules: await readServedRules() }); }));
   app.get('/api/v1/admin/parser-rules', apiLimiter, auth, adminOnly, wrap(async (req, res) => { res.json({ rules: await readRules() }); }));

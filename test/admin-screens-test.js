@@ -65,6 +65,9 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
   check('save candidate', r.code === 200 && r.body.count === 2, r);
   r = await j('GET', '/api/v1/parser-rules', null, userToken);
   check('before any activation phones get the saved set unchanged', r.code === 200 && r.body.rules.length === 2, r);
+  check('party names are not served by default', r.body.rules.every(x => x.party === undefined), r.body.rules);
+  r = await j('GET', '/api/v1/admin/parser-rules', null, A);
+  check('the admin still sees the stored party group', r.code === 200 && r.body.rules[0].party === 2, r.body);
 
   r = await j('GET', '/api/v1/admin/rules-review', null, A);
   check('review: no samples, nothing active, not rejected', r.code === 200 && r.body.rules.length === 2 && r.body.active === null && r.body.rejected === false && r.body.total_samples === 0 && r.body.rules.every(x => x.samples === 0 && x.safe), r);
@@ -155,6 +158,21 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
   check('saved flags are stored as plain strings in the existing table', ff.length === 2 && ff.find(x => x.k === 'feed_interval_sec').v === '60' && ff.find(x => x.k === 'parser_rules_enabled').v === 'true' && ff.every(x => x.note === 'typed'), ff);
   r = await j('PUT', '/api/v1/admin/app-flags', { parser_rules_enabled: false }, A);
   check('switch can be turned back off without touching the interval', r.body.parser_rules_enabled === false && r.body.feed_interval_sec === 60, r);
+
+  // privacy defaults: old transactions revealable (hidden by default on the phone), party names excluded
+  r = await j('GET', '/api/v1/admin/app-flags', null, A);
+  check('old transactions are allowed by default and party names are not', r.body.old_tx_allowed === true && r.body.parser_party_names === false, r.body);
+  r = await j('PUT', '/api/v1/admin/app-flags', { old_tx_allowed: false }, A);
+  check('admin can switch old transactions off', r.code === 200 && r.body.old_tx_allowed === false && r.body.parser_party_names === false, r);
+  r = await j('PUT', '/api/v1/admin/app-flags', { parser_party_names: 'yes' }, A);
+  check('party name switch rejects a non-boolean', r.code === 400, r);
+  r = await j('PUT', '/api/v1/admin/app-flags', { parser_party_names: true }, A);
+  check('admin can turn party names on explicitly', r.code === 200 && r.body.parser_party_names === true, r);
+  r = await j('GET', '/api/v1/parser-rules', null, userToken);
+  check('party group is served once an admin allows it', r.body.rules[0].party === 2, r.body.rules);
+  await j('PUT', '/api/v1/admin/app-flags', { parser_party_names: false, old_tx_allowed: true }, A);
+  r = await j('GET', '/api/v1/parser-rules', null, userToken);
+  check('turning it back off removes the party group again', r.body.rules.every(x => x.party === undefined), r.body.rules);
 
   r = await j('GET', '/api/v1/admin/audit?limit=50', null, A);
   const paths = (r.body.items || r.body.rows || []).map(x => x.method + ' ' + x.path);

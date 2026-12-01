@@ -236,7 +236,7 @@ fun Home(onLogout: () -> Unit) {
     val merged = remember(localAll, others, rawAll) { SourceMerge.merge(localAll, others, if (Demo.on.value) localAll else rawAll) }
     val addedW = Wallets.added(ctx)
     val inScope = merged.filter { t ->
-        (showOld && oldAllowed || t.date >= installTs) &&
+        Scope.oldRowVisible(t.date, installTs, showOld, oldAllowed) &&
             (filterPhone.isBlank() || (t.phone.ifBlank { ownPhone }) == filterPhone)
     }
     val visible = inScope.filter { Wallets.detect(it.sender, it.body) in addedW }
@@ -486,6 +486,12 @@ fun Home(onLogout: () -> Unit) {
         confirmButton = { TextButton(onClick = { openAppInfo(ctx); showHelp = false }) { Text("معلومات التطبيق") } },
         dismissButton = { TextButton(onClick = { showHelp = false }) { Text("إغلاق") } }
     )
+}
+
+/** عمليات ما قبل التثبيت: مخفية افتراضيًا، وتظهر بس لو المستخدم فعّلها والأدمن سامح بيها. */
+object Scope {
+    fun oldRowVisible(date: Long, installTs: Long, showOld: Boolean, oldAllowed: Boolean): Boolean =
+        date >= installTs || (showOld && oldAllowed)
 }
 
 @Composable

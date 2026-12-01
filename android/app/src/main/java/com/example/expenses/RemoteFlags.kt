@@ -17,10 +17,14 @@ object RemoteFlags {
         /** false = قواعد القراءة البعيدة مش هتتطبق حتى لو متحمّلة. */
         val parserRulesEnabled: Boolean = false,
         /** فترة سحب الإشعارات بالثواني. */
-        val feedIntervalSec: Int = MIN_FEED_SEC
+        val feedIntervalSec: Int = MIN_FEED_SEC,
+        /** الأدمن سامح بإظهار عمليات ما قبل التثبيت. الافتراضي مسموح، والإظهار نفسه مقفول. */
+        val oldTxAllowed: Boolean = true,
+        /** استخراج أسماء التجار/الأشخاص من القواعد. الافتراضي مقفول (خصوصية). */
+        val partyNames: Boolean = false
     )
 
-    val SUPPORTED_KEYS = listOf("parser_rules_enabled", "feed_interval_sec")
+    val SUPPORTED_KEYS = listOf("parser_rules_enabled", "feed_interval_sec", "old_tx_allowed", "parser_party_names")
 
     fun parse(map: Map<String, String>): Cfg {
         val on = when (map["parser_rules_enabled"]?.trim()?.lowercase()) {
@@ -29,7 +33,16 @@ object RemoteFlags {
         }
         val sec = map["feed_interval_sec"]?.trim()?.toIntOrNull()?.coerceIn(MIN_FEED_SEC, MAX_FEED_SEC)
             ?: MIN_FEED_SEC
-        return Cfg(on, sec)
+        // مسموح إلا لو اتقال "لأ" صريح. مفيش قيمة أو قيمة مش مفهومة = الافتراضي.
+        val oldOk = when (map["old_tx_allowed"]?.trim()?.lowercase()) {
+            "0", "false", "off", "no" -> false
+            else -> true
+        }
+        val party = when (map["parser_party_names"]?.trim()?.lowercase()) {
+            "1", "true", "on", "yes" -> true
+            else -> false
+        }
+        return Cfg(on, sec, oldOk, party)
     }
 
     /** آخر أعلام معروفة على الجهاز (بتتقرأ من غير نت). */
@@ -53,6 +66,8 @@ object RemoteFlags {
         val o = org.json.JSONObject()
             .put("parser_rules_enabled", if (cfg.parserRulesEnabled) "true" else "false")
             .put("feed_interval_sec", cfg.feedIntervalSec.toString())
+            .put("old_tx_allowed", if (cfg.oldTxAllowed) "true" else "false")
+            .put("parser_party_names", if (cfg.partyNames) "true" else "false")
         sp(c).edit().putString(KEY_CACHE, o.toString()).apply()
         return cfg
     }

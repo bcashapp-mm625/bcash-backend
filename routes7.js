@@ -85,25 +85,36 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
 
   // ----- typed flags: only these two keys, validated -----
   const MIN_FEED = 15, MAX_FEED = 300;
+  const asOn = v => ['1', 'true', 'on', 'yes'].includes(String(v ?? '').trim().toLowerCase());
   const readFlags = async () => {
-    const r = await pool.query("select k, v from feature_flags where k in ('parser_rules_enabled','feed_interval_sec')");
+    const r = await pool.query("select k, v from feature_flags where k in ('parser_rules_enabled','feed_interval_sec','old_tx_allowed','parser_party_names')");
     const m = {}; r.rows.forEach(x => { m[x.k] = x.v; });
-    const on = ['1', 'true', 'on', 'yes'].includes(String(m.parser_rules_enabled ?? '').trim().toLowerCase());
+    const on = asOn(m.parser_rules_enabled);
     const n = parseInt(String(m.feed_interval_sec ?? '').trim(), 10);
-    return { parser_rules_enabled: on, feed_interval_sec: Number.isFinite(n) ? Math.min(MAX_FEED, Math.max(MIN_FEED, n)) : MIN_FEED };
+    return {
+      parser_rules_enabled: on,
+      feed_interval_sec: Number.isFinite(n) ? Math.min(MAX_FEED, Math.max(MIN_FEED, n)) : MIN_FEED,
+      // Defaults: old transactions may be revealed (hidden by default anyway), party names stay excluded.
+      old_tx_allowed: m.old_tx_allowed === undefined ? true : asOn(m.old_tx_allowed),
+      parser_party_names: m.parser_party_names === undefined ? false : asOn(m.parser_party_names)
+    };
   };
   app.get('/api/v1/admin/app-flags', apiLimiter, auth, adminOnly, withDb(async (_req, res) => {
     res.json({ ...(await readFlags()), min: MIN_FEED, max: MAX_FEED });
   }));
   app.put('/api/v1/admin/app-flags', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
     const b = req.body || {};
-    const known = ['parser_rules_enabled', 'feed_interval_sec'];
+    const known = ['parser_rules_enabled', 'feed_interval_sec', 'old_tx_allowed', 'parser_party_names'];
     if (Object.keys(b).some(k => !known.includes(k))) return res.status(400).json({ error: 'مفتاح مش مدعوم' });
     if (b.parser_rules_enabled !== undefined && typeof b.parser_rules_enabled !== 'boolean') return res.status(400).json({ error: 'القيمة لازم تشغيل أو إيقاف' });
     if (b.feed_interval_sec !== undefined && (!Number.isInteger(b.feed_interval_sec) || b.feed_interval_sec < MIN_FEED || b.feed_interval_sec > MAX_FEED)) return res.status(400).json({ error: `الرقم لازم بين ${MIN_FEED} و ${MAX_FEED}` });
+    if (b.old_tx_allowed !== undefined && typeof b.old_tx_allowed !== 'boolean') return res.status(400).json({ error: 'القيمة لازم تشغيل أو إيقاف' });
+    if (b.parser_party_names !== undefined && typeof b.parser_party_names !== 'boolean') return res.status(400).json({ error: 'القيمة لازم تشغيل أو إيقاف' });
     const up = (k, v) => pool.query("insert into feature_flags (k, v, note) values ($1,$2,'typed') on conflict (k) do update set v=$2, note='typed', updated_at=now()", [k, v]);
     if (b.parser_rules_enabled !== undefined) await up('parser_rules_enabled', b.parser_rules_enabled ? 'true' : 'false');
     if (b.feed_interval_sec !== undefined) await up('feed_interval_sec', String(b.feed_interval_sec));
+    if (b.old_tx_allowed !== undefined) await up('old_tx_allowed', b.old_tx_allowed ? 'true' : 'false');
+    if (b.parser_party_names !== undefined) await up('parser_party_names', b.parser_party_names ? 'true' : 'false');
     res.json({ ok: true, ...(await readFlags()) });
   }));
 };

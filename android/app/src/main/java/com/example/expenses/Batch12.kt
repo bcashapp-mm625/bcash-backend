@@ -33,7 +33,7 @@ object RemoteRules {
     /** قاعدة مقبولة: regex قصير، فيه كلمة ثابتة (٣ حروف+)، من غير تكرار متداخل أو lookaround. */
     fun safeRx(rx: String): Boolean = rx.length in 6..200 && literalRun.containsMatchIn(rx) && !nested.containsMatchIn(rx)
 
-    fun parseRules(json: String): List<Rule> {
+    fun parseRules(json: String, allowParty: Boolean = false): List<Rule> {
         val arr = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return emptyList()
         val out = ArrayList<Rule>()
         for (i in 0 until minOf(arr.length(), 50)) {
@@ -42,7 +42,8 @@ object RemoteRules {
             val rx = runCatching { Regex(rxs) }.getOrNull() ?: continue
             val type = o.optString("type"); if (type != "IN" && type != "OUT") continue
             val a = o.optInt("amount", 0); if (a < 1) continue
-            out.add(Rule(o.optString("name"), rx, type, a, o.optInt("party", 0)))
+            // أسماء التجار/الأشخاص مش بتتقرأ إلا لو الأدمن سمح بيها صراحة
+            out.add(Rule(o.optString("name"), rx, type, a, if (allowParty) o.optInt("party", 0) else 0))
         }
         return out
     }
@@ -70,7 +71,7 @@ object RemoteRules {
      */
     fun load(c: Context) {
         val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
-        rules = if (!liveEnabled(c)) emptyList() else parseRules(sp.getString(KEY_ACTIVE, "[]") ?: "[]")
+        rules = if (!liveEnabled(c)) emptyList() else parseRules(sp.getString(KEY_ACTIVE, "[]") ?: "[]", RemoteFlags.cached(c).partyNames)
     }
 
     /** مفتاح التفعيل المحلي. الافتراضي مقفول، ومفيش حاجة بتفتحه من السيرفر. */

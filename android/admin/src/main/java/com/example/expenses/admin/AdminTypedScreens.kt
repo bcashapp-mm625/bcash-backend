@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-// شاشتين بس: مراجعة/تفعيل قواعد القراءة، ومحرر الأعلام المدعومة (مفتاحين).
+// شاشتين بس: مراجعة/تفعيل قواعد القراءة، ومحرر الأعلام المدعومة (أربع مفاتيح).
 // الألوان والنصوص زي الموكاب المعتمد بالظبط.
 
 private val TBg = Color(0xFFF2F7F4)
@@ -62,7 +62,11 @@ data class TypedFlags(
     val parserRulesEnabled: Boolean = false,
     val feedIntervalSec: Int = 15,
     val min: Int = 15,
-    val max: Int = 300
+    val max: Int = 300,
+    /** إظهار عمليات ما قبل التثبيت مسموح للمستخدم (هو نفسه مقفول افتراضيًا على الموبايل). */
+    val oldTxAllowed: Boolean = true,
+    /** استخراج أسماء التجار/الأشخاص من قواعد القراءة. مقفول افتراضيًا للخصوصية. */
+    val partyNames: Boolean = false
 )
 
 private fun activeBrief(o: JSONObject?): ActiveSet? {
@@ -239,7 +243,10 @@ fun TypedFlagsTab() {
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/app-flags") } }
             r.onSuccess { o ->
-                f = TypedFlags(o.optBoolean("parser_rules_enabled", false), o.optInt("feed_interval_sec", 15), o.optInt("min", 15), o.optInt("max", 300))
+                f = TypedFlags(
+                    o.optBoolean("parser_rules_enabled", false), o.optInt("feed_interval_sec", 15), o.optInt("min", 15), o.optInt("max", 300),
+                    o.optBoolean("old_tx_allowed", true), o.optBoolean("parser_party_names", false)
+                )
             }.onFailure { msg = it.message ?: "فشل التحميل" }
         }
     }
@@ -252,10 +259,14 @@ fun TypedFlagsTab() {
             busy = true; msg = ""
             scope.launch {
                 val body = JSONObject().put("parser_rules_enabled", f.parserRulesEnabled).put("feed_interval_sec", f.feedIntervalSec)
+                    .put("old_tx_allowed", f.oldTxAllowed).put("parser_party_names", f.partyNames)
                 val r = withContext(Dispatchers.IO) { runCatching { Api.raw(ctx, "/admin/app-flags", "PUT", body) } }
                 busy = false
                 r.onSuccess { o ->
-                    f = TypedFlags(o.optBoolean("parser_rules_enabled", false), o.optInt("feed_interval_sec", 15), o.optInt("min", 15), o.optInt("max", 300))
+                    f = TypedFlags(
+                        o.optBoolean("parser_rules_enabled", false), o.optInt("feed_interval_sec", 15), o.optInt("min", 15), o.optInt("max", 300),
+                        o.optBoolean("old_tx_allowed", true), o.optBoolean("parser_party_names", false)
+                    )
                     msg = "اتحفظ"
                 }.onFailure { msg = it.message ?: "فشل الحفظ" }
             }
@@ -270,7 +281,7 @@ fun TypedFlagsContent(f: TypedFlags, busy: Boolean, msg: String, onChange: (Type
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("الأعلام المدعومة", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = TInk)
-        Text("التطبيق بيفهم مفتاحين بس. أي مفتاح تاني في الجدول بيتجاهله التطبيق.", fontSize = 12.sp, color = TMuted)
+        Text("التطبيق بيفهم أربع مفاتيح بس. أي مفتاح تاني في الجدول بيتجاهله التطبيق.", fontSize = 12.sp, color = TMuted)
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TCard).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -315,6 +326,44 @@ fun TypedFlagsContent(f: TypedFlags, busy: Boolean, msg: String, onChange: (Type
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk, disabledContentColor = TDim)
                 ) { Text("+") }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TCard).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("old_tx_allowed", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TInk)
+            Text(
+                "نوع: تشغيل/إيقاف · الافتراضي: مفتوح · الحالي: " + (if (f.oldTxAllowed) "مفتوح" else "مقفول"),
+                fontSize = 11.sp, color = TMuted
+            )
+            Text("بيسمح للمستخدم يختار إظهار عمليات ما قبل تثبيت التطبيق. الإظهار نفسه مقفول افتراضيًا على الموبايل، ولو ده مقفول بيختفي الخيار خالص.", fontSize = 11.sp, color = TMuted)
+            Switch(
+                checked = f.oldTxAllowed, onCheckedChange = { onChange(f.copy(oldTxAllowed = it)) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White, checkedTrackColor = TMint,
+                    uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD8E2DC),
+                    uncheckedBorderColor = TLine
+                )
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TCard).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text("parser_party_names", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TInk)
+            Text(
+                "نوع: تشغيل/إيقاف · الافتراضي: مقفول · الحالي: " + (if (f.partyNames) "مفتوح" else "مقفول"),
+                fontSize = 11.sp, color = TMuted
+            )
+            Text("لو مقفول، السيرفر بيشيل استخراج أسماء التجار والأشخاص من القواعد اللي بتنزل للموبايلات، والتطبيق كمان بيتجاهلها. خصوصية.", fontSize = 11.sp, color = TMuted)
+            Switch(
+                checked = f.partyNames, onCheckedChange = { onChange(f.copy(partyNames = it)) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White, checkedTrackColor = TMint,
+                    uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD8E2DC),
+                    uncheckedBorderColor = TLine
+                )
+            )
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TNote).padding(12.dp)) {
             Text(
