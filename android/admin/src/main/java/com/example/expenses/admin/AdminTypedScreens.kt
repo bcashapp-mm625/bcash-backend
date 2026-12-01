@@ -203,7 +203,10 @@ fun RulesReviewContent(
             Button(
                 onClick = onActivate,
                 enabled = reviewed && !busy && !s.rejected && s.rules.isNotEmpty() && s.rules.all { it.safe },
-                colors = ButtonDefaults.buttonColors(containerColor = TMint, contentColor = Color.White)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TMint, contentColor = Color.White,
+                    disabledContainerColor = Color(0xFFDCE6E1), disabledContentColor = TMuted
+                )
             ) { Text("تفعيل النسخة المراجَعة", fontSize = 13.sp) }
             OutlinedButton(
                 onClick = onReject, enabled = !busy && s.rules.isNotEmpty(),
@@ -302,7 +305,7 @@ fun TypedFlagsContent(f: TypedFlags, busy: Boolean, msg: String, onChange: (Type
                     enabled = f.feedIntervalSec > f.min,
                     border = BorderStroke(1.dp, TLine),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk)
-                ) { Text("−") }
+                ) { Text("-", fontSize = 16.sp) }
                 Text("${f.feedIntervalSec}", Modifier.padding(horizontal = 14.dp), fontWeight = FontWeight.Bold, color = TInk)
                 OutlinedButton(
                     onClick = { onChange(f.copy(feedIntervalSec = (f.feedIntervalSec + 15).coerceAtMost(f.max))) },
@@ -321,7 +324,10 @@ fun TypedFlagsContent(f: TypedFlags, busy: Boolean, msg: String, onChange: (Type
         if (msg.isNotBlank()) Text(msg, fontSize = 12.sp, color = if (msg == "اتحفظ") TMint else TWarn)
         Button(
             onClick = onSave, enabled = !busy,
-            colors = ButtonDefaults.buttonColors(containerColor = TMint, contentColor = Color.White)
+            colors = ButtonDefaults.buttonColors(
+                containerColor = TMint, contentColor = Color.White,
+                disabledContainerColor = Color(0xFFDCE6E1), disabledContentColor = TMuted
+            )
         ) { Text("حفظ", fontSize = 13.sp) }
     }
 }
