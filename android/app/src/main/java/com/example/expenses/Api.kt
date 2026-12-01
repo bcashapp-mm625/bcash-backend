@@ -285,16 +285,22 @@ object Api {
         return Triple(l, r.optDouble("income", 0.0), r.optDouble("expense", 0.0))
     }
 
+    /** Feed rows are only used for notifications and a refresh broadcast (FeedService); they never enter the merged list. cid is kept anyway. */
+    fun parseFeedTxs(r: org.json.JSONObject): List<RTx> {
+        val ta = r.optJSONArray("transactions") ?: org.json.JSONArray()
+        return (0 until ta.length()).map {
+            val o = ta.getJSONObject(it)
+            RTx(o.optLong("seq"), o.optString("phone"), o.optDouble("amount"), o.optString("kind"), o.optString("party"), "", 0L, o.optString("cid"))
+        }
+    }
+
     fun feed(c: Context): Feed {
         val r = call(c, "/api/v1/feed?after_n=${Prefs.lastN(c)}&after_t=${Prefs.lastT(c)}" +
             (Prefs.deviceId(c)?.let { "&device_id=$it" } ?: ""), "GET", null, tok(c))
         val na = r.optJSONArray("notifications") ?: org.json.JSONArray()
         val ta = r.optJSONArray("transactions") ?: org.json.JSONArray()
         val notes = (0 until na.length()).map { na.getJSONObject(it).let { o -> o.optString("title") to o.optString("body") } }
-        val txs = (0 until ta.length()).map {
-            val o = ta.getJSONObject(it)
-            RTx(o.optLong("seq"), o.optString("phone"), o.optDouble("amount"), o.optString("kind"), o.optString("party"), "", 0L)
-        }
+        val txs = parseFeedTxs(r)
         val first = Prefs.lastN(c) < 0 || Prefs.lastT(c) < 0
         return Feed(if (first) emptyList() else notes, if (first) emptyList() else txs, r.optLong("last_n"), r.optLong("last_t"))
     }

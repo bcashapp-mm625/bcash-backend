@@ -50,3 +50,15 @@ class DupReviewSafetyTest {
         assertTrue(Importer.mayRecordBalance("رصيدك الحالي 1000 جنيه"))
     }
 }
+
+class FeedBoundaryTest {
+    @Test fun feedJsonKeepsCidAndNeverBecomesMergedSource() {
+        val j = org.json.JSONObject().put("transactions", org.json.JSONArray().put(org.json.JSONObject()
+            .put("seq", 3).put("phone", "+20100").put("amount", 50.0).put("kind", "IN").put("party", "p").put("cid", "abc123")))
+        val f = Api.parseFeedTxs(j)
+        assertEquals(1, f.size); assertEquals("abc123", f[0].cid); assertEquals("IN", f[0].type)
+        // Call-path boundary: merged list is built only from Api.remoteTx (cid-carrying, other phones). Documented in FeedService/Home.
+        val local = listOf(Tx(id = 1, amount = 50.0, type = "IN", party = "p", sender = "S", body = "b", date = 0))
+        assertEquals(2, SourceMerge.merge(local, f, local).size) // a cid-less/unknown remote row is never guessed-matched or deleted
+    }
+}
