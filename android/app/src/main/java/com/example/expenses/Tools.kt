@@ -76,23 +76,10 @@ fun ToolsCard() {
         }
     }
     if (splitOpen) {
-        var tot by remember { mutableStateOf("") }; var ppl by remember { mutableStateOf("2") }; var tip by remember { mutableStateOf("0") }; var fr by remember { mutableStateOf("") }
-        val t = tot.toDoubleOrNull(); val n = ppl.toIntOrNull()
         AlertDialog(onDismissRequest = { splitOpen = false }, title = { Text("تقسيم فاتورة") },
-            text = { Column {
-                OutlinedTextField(tot, { tot = it }, label = { Text("إجمالي الفاتورة") }, singleLine = true)
-                OutlinedTextField(ppl, { ppl = it }, label = { Text("عدد الأفراد") }, singleLine = true)
-                OutlinedTextField(tip, { tip = it }, label = { Text("إكرامية %") }, singleLine = true)
-                OutlinedTextField(fr, { fr = it }, label = { Text("أسماء الأصحاب اللي عليهم (اختياري، بفاصلة)") })
-                if (t != null && n != null && n > 0) {
-                    val (per, tp) = Tools.split(t, n, tip.toDoubleOrNull() ?: 0.0)
-                    Text("على كل فرد: ${"%,.2f".format(Locale.US, per)} ج (الإكرامية ${"%,.2f".format(Locale.US, tp)})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                    val names = Tools.friendNames(fr)
-                    if (names.isNotEmpty()) TextButton(onClick = {
-                        Tools.splitDebts(names, per, "تقسيم فاتورة", System.currentTimeMillis()).forEach { Debts.add(ctx, it) }
-                        android.widget.Toast.makeText(ctx, "اتسجل ${names.size} دين ليك في الديون", android.widget.Toast.LENGTH_SHORT).show(); splitOpen = false
-                    }) { Text("سجّلهم ديون ليا (${names.size})") }
-                }
+            text = { SplitBillBody("", "2", "0", "") { names, per ->
+                Tools.splitDebts(names, per, "تقسيم فاتورة", System.currentTimeMillis()).forEach { Debts.add(ctx, it) }
+                android.widget.Toast.makeText(ctx, "اتسجل ${names.size} دين ليك في الديون", android.widget.Toast.LENGTH_SHORT).show(); splitOpen = false
             } }, confirmButton = { TextButton(onClick = { splitOpen = false }) { Text("تم") } })
     }
     if (jamOpen) {
@@ -120,5 +107,23 @@ fun ToolsCard() {
                     Tools.addJam(ctx, Jam3eya(System.currentTimeMillis(), nm.trim(), mo.toDouble(), k!!, Tools.ym(), tn!!)); nm = ""; mo = ""; mem = ""; turn = ""
                 }) { Text("➕ إضافة (بتبدأ الشهر ده)") }
             } }, confirmButton = { TextButton(onClick = { jamOpen = false }) { Text("تم") } })
+    }
+}
+
+@Composable
+internal fun SplitBillBody(tot0: String, ppl0: String, tip0: String, fr0: String, onAddDebts: (List<String>, Double) -> Unit) {
+    var tot by remember { mutableStateOf(tot0) }; var ppl by remember { mutableStateOf(ppl0) }; var tip by remember { mutableStateOf(tip0) }; var fr by remember { mutableStateOf(fr0) }
+    val t = tot.toDoubleOrNull(); val n = ppl.toIntOrNull()
+    Column {
+        OutlinedTextField(tot, { tot = it }, label = { Text("إجمالي الفاتورة") }, singleLine = true)
+        OutlinedTextField(ppl, { ppl = it }, label = { Text("عدد الأفراد") }, singleLine = true)
+        OutlinedTextField(tip, { tip = it }, label = { Text("إكرامية %") }, singleLine = true)
+        OutlinedTextField(fr, { fr = it }, label = { Text("أسماء الأصحاب (اختياري)") }, placeholder = { Text("مثال: أحمد، منى") })
+        if (t != null && n != null && n > 0) {
+            val (per, tp) = Tools.split(t, n, tip.toDoubleOrNull() ?: 0.0)
+            Text("على كل فرد: ${"%,.2f".format(Locale.US, per)} ج (الإكرامية ${"%,.2f".format(Locale.US, tp)})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            val names = Tools.friendNames(fr)
+            if (names.isNotEmpty()) TextButton(onClick = { onAddDebts(names, per) }) { Text("سجّلهم ديون ليا (${names.size})") }
+        }
     }
 }

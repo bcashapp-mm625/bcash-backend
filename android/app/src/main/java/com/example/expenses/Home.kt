@@ -878,13 +878,7 @@ private fun DetailScreen(t: Tx, income: Double, expense: Double, onBack: () -> U
                     if (ok) rcpt = Receipts.bitmap(mc, t) else android.widget.Toast.makeText(mc, "الملف ده مش صورة صالحة", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
-            Text("📎 صورة الإيصال", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = INK, modifier = Modifier.padding(top = 10.dp))
-            rcpt?.let { b -> androidx.compose.foundation.Image(b.asImageBitmap(), contentDescription = "صورة إيصال العملية", modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp))) }
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(if (rcpt == null) "➕ ضيف صورة" else "🔄 غيّر الصورة", false) { rpick.launch("image/*") }
-                if (rcpt != null) Pill("🗑 امسح الصورة", false) { Receipts.remove(mc, t); rcpt = null }
-            }
-            Text("الصورة بتتحفظ على موبايلك بس، مبتتبعتش لأي مكان.", fontSize = 10.sp, color = MUTED, modifier = Modifier.padding(top = 4.dp))
+            ReceiptSection(rcpt, { rpick.launch("image/*") }) { Receipts.remove(mc, t); rcpt = null }
             SoftBtn("💾 حفظ", GOK, Color.White, Modifier.fillMaxWidth().padding(top = 6.dp)) { TxMeta.set(mc, t, note, tags); android.widget.Toast.makeText(mc, "اتحفظ", android.widget.Toast.LENGTH_SHORT).show() }
         }
         Column(Modifier.offset(y = (-40).dp)) {
@@ -1148,5 +1142,18 @@ private fun SettingsTab(
         SoftBtn("خروج من الحساب", Th.c(0xFFFDEBEC), RED, Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { onLogout() }
         }
         Text("B Cash " + BuildConfig.VERSION_NAME, Modifier.fillMaxWidth().padding(16.dp), fontSize = 11.sp, color = MUTED, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+internal fun ReceiptSection(rcpt: android.graphics.Bitmap?, onPick: () -> Unit, onRemove: () -> Unit) {
+    Column {
+        Text("📎 صورة الإيصال", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = INK, modifier = Modifier.padding(top = 10.dp))
+        rcpt?.let { b -> androidx.compose.foundation.Image(b.asImageBitmap(), contentDescription = "صورة إيصال العملية", modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp))) }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(if (rcpt == null) "➕ ضيف صورة" else "🔄 غيّر الصورة", false, onPick)
+            if (rcpt != null) Pill("🗑 امسح الصورة", false, onRemove)
+        }
+        Text("الصورة بتتحفظ على موبايلك بس، مبتتبعتش لأي مكان.", fontSize = 10.sp, color = MUTED, modifier = Modifier.padding(top = 4.dp))
     }
 }
