@@ -501,6 +501,37 @@ private fun HeroHeader(title: String, content: @Composable ColumnScope.() -> Uni
     }
 }
 
+/**
+ * الرقم الكبير في الرئيسية: مجموع أرقام المحافظ اللي بتظهر في قسم "الأرصدة" بالظبط
+ * (آخر رصيد رسمي + الحركات اللي بعده، من غير الصفوف اللي المستخدم استبعدها).
+ * لو مفيش محفظة واحدة ليها رصيد مسجل، بيعرض صافي الحركة.
+ */
+@Composable
+fun HomeHero(income: Double, expense: Double, onAll: () -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val added = Wallets.added(ctx)
+    val bal = remember(tick, added) { Wallets.load(ctx).filterKeys { it in added } }
+    // نفس مصدر كارت الأرصدة بالظبط (كل الصفوف المحفوظة، من غير المستبعد)، عشان الرقمين ما يختلفوش أبدًا
+    var txs by remember { mutableStateOf<List<Tx>>(emptyList()) }
+    LaunchedEffect(tick, added) {
+        txs = withContext(Dispatchers.IO) { runCatching { AppDb.get(ctx).dao().snapshot() }.getOrDefault(emptyList()) }
+    }
+    val total = remember(tick, bal, txs) { WalletStats.homeTotal(bal, txs, DupReview.excluded(ctx)) }
+    DisposableEffect(Unit) {
+        val rc = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { tick++ } }
+        val f = android.content.IntentFilter("com.bcash.REFRESH")
+        if (android.os.Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(rc, f, android.content.Context.RECEIVER_NOT_EXPORTED) else ctx.registerReceiver(rc, f)
+        onDispose { runCatching { ctx.unregisterReceiver(rc) } }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (bal.isNotEmpty()) "إجمالي أرصدة المحافظ" else "صافي الحركة (دخل - صرف)", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
+        Spacer(Modifier.width(8.dp))
+        InfoDot("الرقم الكبير", if (bal.isNotEmpty()) "مجموع أرقام المحافظ اللي تحت بالظبط: كل محفظة = آخر رصيد رسمي وصل من رسالة أو من تحديث الرصيد، وبعده كل حركة اتخصمت أو اتضافت. الحركات اللي استبعدتها مش بتتحسب، والمحفظة اللي مالهاش رصيد مسجل مش بتتحسب. اضغط على الرقم تفتح الرسائل." else "لسه مفيش رصيد محفظة مضافة، فبيعرض الدخل ناقص الصرف من العمليات المقروءة. أضف محفظة عشان يظهر إجمالي الأرصدة.")
+    }
+    Text(money(if (bal.isNotEmpty()) total else income - expense) + " ج.م", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, modifier = Modifier.clickable { onAll() })
+}
+
 @Composable
 private fun HomeTab(
     list: List<Tx>, income: Double, expense: Double, devs: List<Api.Dev>, filter: String, setFilter: (String) -> Unit,
@@ -509,14 +540,7 @@ private fun HomeTab(
     Column(Modifier.fillMaxSize()) {
         HeroHeader("B Cash") {
             Spacer(Modifier.height(14.dp))
-            val addedHero = Wallets.added(LocalContext.current)
-            val wb = Wallets.load(LocalContext.current).filterKeys { it in addedHero }.values.map { it.first }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (wb.isNotEmpty()) "إجمالي أرصدة المحافظ" else "صافي الحركة (دخل - صرف)", color = Color.White.copy(alpha = .85f), fontSize = 12.sp)
-                Spacer(Modifier.width(8.dp))
-                InfoDot("الرقم الكبير", if (wb.isNotEmpty()) "مجموع آخر رصيد وصل من كل محفظة أضفتها بس. لو محفظة مالهاش رصيد لسه مش بتتحسب. اضغط على الرقم تفتح الرسائل." else "لسه مفيش رصيد محفظة مضافة، فبيعرض الدخل ناقص الصرف من العمليات المقروءة. أضف محفظة عشان يظهر إجمالي الأرصدة.")
-            }
-            Text(money(if (wb.isNotEmpty()) wb.sum() else income - expense) + " ج.م", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, modifier = Modifier.clickable { onAll() })
+            HomeHero(income, expense, onAll)
         }
         Row(Modifier.padding(horizontal = 16.dp).offset(y = (-46).dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard("⬇ الدخل", "+" + money0(income), GOK, Modifier.weight(1f), "مجموع الفلوس الداخلة من الرسائل المقروءة. التحويلات بين محافظك مش داخلة. اضغط تفتح القائمة مفلترة بالنوع ده.") { onType("IN") }
@@ -541,7 +565,7 @@ private fun HomeTab(
                     BillsBanner()
                     CustomizeButton(listOf("تنبيهات", "الأرصدة", "الميزانية", "أهداف ورؤى"), "home")
                     val homeSecs: Map<String, @Composable () -> Unit> = mapOf(
-                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); DupReviewCard(); ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
+                        "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة. القسم ده مقفول دايمًا، اضغط عليه يفتح.", startOpen = false, stateKey = "home_alerts") { InternalNote(list); ReviewCard(); DupReviewCard(); ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
                         "الأرصدة" to hs { Section("الأرصدة", "الرصيد = آخر رصيد رسمي جاي في رسالة من كل محفظة ضفتها، وبيتحرك مع كل حركة بعد كده، ويرجع يتثبت على الرصيد الرسمي أول ما توصل رسالة فيها رصيد. المحافظ اللي ماضفتهاش مش بتتحسب.") { BalanceCard(local) } },
                         "الميزانية" to hs { Section("الميزانية", "الميزانية بتقارن اللي صرفته الشهر ده بالحد اللي حطيته. الأرقام من عمليات الصرف بس، والتحويلات بين محافظك مش بتتحسب.") { BudgetCard(noInternal(list)); WeeklyBudgetCard(noInternal(list)); CategoryBudgetCard(noInternal(list)) } },
                         "أهداف ورؤى" to hs { Section("أهداف ورؤى", "الأهداف هي مبالغ بتوفرها، والرؤى ملاحظات بتتحسب من عملياتك على جهازك بس.", startOpen = false) { GoalsCard(); InsightsCard(noInternal(list)) } },

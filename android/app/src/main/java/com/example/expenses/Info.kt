@@ -82,14 +82,22 @@ fun CustomizeButton(titles: List<String>, orderKey: String = "", allowHide: Bool
     )
 }
 
-/** قسم بعنوان وأيقونة شرح، ممكن يتقفل. */
+/** حالة فتح/قفل الأقسام المحفوظة (محفوظة على الجهاز زي الإخفاء). */
+object SectionPrefs {
+    private fun sp(c: Context) = c.getSharedPreferences("layout", Context.MODE_PRIVATE)
+    fun isOpen(c: Context, key: String, def: Boolean): Boolean = runCatching { sp(c).getBoolean("open_$key", def) }.getOrDefault(def)
+    fun setOpen(c: Context, key: String, v: Boolean) { runCatching { sp(c).edit().putBoolean("open_$key", v).apply() } }
+}
+
+/** قسم بعنوان وأيقونة شرح، ممكن يتقفل. لو stateKey موجود، حالة الفتح بتتحفظ على الجهاز. */
 @Composable
-fun Section(title: String, info: String, startOpen: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    var open by remember { mutableStateOf(startOpen) }
-    Layout.load(LocalContext.current)
+fun Section(title: String, info: String, startOpen: Boolean = true, stateKey: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val ctx = LocalContext.current
+    var open by remember(stateKey) { mutableStateOf(if (stateKey == null) startOpen else SectionPrefs.isOpen(ctx, stateKey, startOpen)) }
+    Layout.load(ctx)
     if (Layout.isHidden(title)) return
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { val nv = !open; open = nv; if (stateKey != null) SectionPrefs.setOpen(ctx, stateKey, nv) }.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontWeight = FontWeight.Bold, color = Th.ink, fontSize = 15.sp)
             Spacer(Modifier.width(8.dp))
             InfoDot(title, info)

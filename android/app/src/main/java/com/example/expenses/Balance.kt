@@ -37,7 +37,7 @@ fun BalanceCard(local: Boolean) {
         txs = withContext(Dispatchers.IO) { runCatching { AppDb.get(ctx).dao().snapshot() }.getOrDefault(emptyList()) }
     }
     // الرصيد بيتحرك مع كل حركة: آخر رصيد رسمي + الحركات اللي بعده
-    val est = remember(tick, addedB, txs) { WalletStats.homeEstimates(Wallets.load(ctx), txs) }
+    val est = remember(tick, addedB, txs) { WalletStats.homeEstimates(Wallets.load(ctx), txs, DupReview.excluded(ctx)) }
     // يتحدث لما توصل رسالة جديدة
     DisposableEffect(Unit) {
         val rc = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { tick++ } }

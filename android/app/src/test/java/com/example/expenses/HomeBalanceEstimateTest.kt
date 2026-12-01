@@ -98,4 +98,49 @@ class HomeBalanceEstimateTest {
         val e = WalletStats.homeEstimates(balances(vf to (100.0 to anchor)), listOf(tx(500.0, "OUT", anchor + 5_000, sender = "VF-Cash")))
         assertEquals(-400.0, e.getValue(vf).first, 0.001)
     }
+
+    // ---- الرقم الكبير في الرئيسية: لازم يساوي مجموع أرقام المحافظ المعروضة بالظبط ----
+
+    @Test fun homeTotalUsesTheMovingFigureNotTheLastOfficialOne() {
+        // دي كانت المشكلة: الرقم الكبير كان بيجمع آخر رصيد رسمي بس، والكروت كانت بتتحرك
+        val total = WalletStats.homeTotal(balances(bm to (140_000.0 to anchor)), listOf(tx(50_000.0, "OUT", anchor + 5_000)))
+        assertEquals(90_000.0, total, 0.001)
+    }
+
+    @Test fun homeTotalIsTheSumOfTheFiguresShownUnderIt() {
+        val bals = balances(bm to (140_000.0 to anchor), vf to (1_305.14 to anchor))
+        val txs = listOf(tx(50_000.0, "OUT", anchor + 5_000), tx(1_297.5, "IN", anchor + 6_000, sender = "VF-Cash", body = "تم استلام مبلغ"))
+        val shown = WalletStats.homeEstimates(bals, txs, emptySet())
+        assertEquals(shown.values.sumOf { it.first }, WalletStats.homeTotal(bals, txs), 0.001)
+        assertEquals(140_000.0 - 50_000.0 + 1_305.14 + 1_297.5, WalletStats.homeTotal(bals, txs), 0.001)
+    }
+
+    @Test fun excludedMovementDoesNotMoveTheTotal() {
+        // زوج مكرر: حركتين 50,000، والمستخدم استبعد التانية
+        val first = tx(50_000.0, "OUT", anchor + 5_000).copy(id = 11)
+        val dup = tx(50_000.0, "OUT", anchor + 5_100).copy(id = 12)
+        val bals = balances(bm to (140_000.0 to anchor))
+        assertEquals(40_000.0, WalletStats.homeTotal(bals, listOf(first, dup), setOf(12L)), 0.001)
+        assertEquals(90_000.0, WalletStats.homeTotal(bals, listOf(first, dup), emptySet()), 0.001)
+    }
+
+    @Test fun excludedMovementDoesNotMarkTheFigureAsMoving() {
+        val dup = tx(50_000.0, "OUT", anchor + 5_000).copy(id = 21)
+        val e = WalletStats.homeEstimates(balances(bm to (140_000.0 to anchor)), listOf(dup), setOf(21L))
+        assertEquals(140_000.0, e.getValue(bm).first, 0.001)
+        assertFalse(e.getValue(bm).third)
+    }
+
+    @Test fun walletWithoutStoredBalanceAddsNothingToTheTotal() {
+        // محفظة مضافة وليها حركات بس مفيش رصيد رسمي مسجل: مش بتظهر تحت، فمش بتزيد في الرقم الكبير
+        val bals = balances(bm to (140_000.0 to anchor))
+        val txs = listOf(tx(500.0, "OUT", anchor + 5_000, sender = "VF-Cash", body = "تم خصم 500 جنيه"))
+        val shown = WalletStats.homeEstimates(bals, txs)
+        assertFalse(shown.containsKey(vf))
+        assertEquals(140_000.0, WalletStats.homeTotal(bals, txs), 0.001)
+    }
+
+    @Test fun emptyBalancesGiveZeroTotalSoTheScreenFallsBackToNetMovement() {
+        assertEquals(0.0, WalletStats.homeTotal(emptyMap(), listOf(tx(500.0, "OUT", anchor + 5_000))), 0.001)
+    }
 }
