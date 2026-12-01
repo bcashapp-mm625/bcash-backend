@@ -64,19 +64,34 @@ object RemoteRules {
 
     fun apply(raw: String): Parsed? = applyWith(rules, raw)
 
+    /**
+     * القواعد الفعّالة. مفيش قاعدة بتتطبق غير لو [liveEnabled] اتفتح صراحة بعد مراجعة،
+     * والقواعد اللي بتيجي من السيرفر بتتحفظ في مكان منفصل ([KEY_STAGED]) ومش بتتفعّل لوحدها.
+     */
     fun load(c: Context) {
-        rules = parseRules(c.getSharedPreferences("bcash", Context.MODE_PRIVATE).getString("remote_rules", "[]") ?: "[]")
+        val sp = c.getSharedPreferences("bcash", Context.MODE_PRIVATE)
+        rules = if (!liveEnabled(c)) emptyList() else parseRules(sp.getString(KEY_ACTIVE, "[]") ?: "[]")
     }
+
+    /** مفتاح التفعيل المحلي. الافتراضي مقفول، ومفيش حاجة بتفتحه من السيرفر. */
+    fun liveEnabled(c: Context): Boolean =
+        c.getSharedPreferences("bcash", Context.MODE_PRIVATE).getBoolean("rules_live", false)
 
     /** مسار الـ API للقواعد. لازم يطابق راوت السيرفر /api/v1/parser-rules في routes6.js. */
     const val RULES_PATH = "/api/v1/parser-rules"
 
-    /** بيجيب القواعد من السيرفر ويحفظها (لازم يتنده من thread خلفي). */
+    /** القواعد المراجَعة اللي اتفتحت. */
+    private const val KEY_ACTIVE = "remote_rules"
+
+    /** اللي نزل من السيرفر ومستني مراجعة. مفيش حاجة بتتكتب فوق [KEY_ACTIVE] هنا. */
+    const val KEY_STAGED = "remote_rules_staged"
+
+    /** بينزّل القواعد ويحفظها كمرشحة للمراجعة بس (لازم يتنده من thread خلفي). */
     fun refresh(c: Context) {
         runCatching {
             val r = Api.raw(c, RULES_PATH, "GET", null)
             val arr = r.optJSONArray("rules") ?: return
-            c.getSharedPreferences("bcash", Context.MODE_PRIVATE).edit().putString("remote_rules", arr.toString()).apply()
+            c.getSharedPreferences("bcash", Context.MODE_PRIVATE).edit().putString(KEY_STAGED, arr.toString()).apply()
             load(c)
         }
     }
