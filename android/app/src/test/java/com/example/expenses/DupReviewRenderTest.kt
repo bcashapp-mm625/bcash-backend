@@ -34,7 +34,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class DupReviewRenderTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private lateinit var ctx: Context
     private val out = File("build/render-out").also { it.mkdirs() }
 
@@ -44,12 +44,18 @@ class DupReviewRenderTest {
         ctx = ApplicationProvider.getApplicationContext()
         ctx.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE).edit().clear().commit()
         val dao = AppDb.get(ctx).dao()
-        runBlocking { dao.deleteAll(); dao.insert(tx(1_700_000_000_000L, "SYNTHETIC debit 250 EGP ref 1")); dao.insert(tx(1_700_000_360_000L, "SYNTHETIC debit 250 EGP ref 1 ")) }
+        runBlocking { dao.deleteAll(); dao.insert(tx(1_700_000_000_000L, "SYNTHETIC debit 250 EGP ref 1")); dao.insert(tx(1_700_000_360_000L, "SYNTHETIC debit 250 EGP ref 1")) }
         DupReview.tick.value = 0; DupReview.notice.value = null
     }
 
     private fun shot(name: String) {
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        val w = 1080; val h = 1800
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).also { it.drawColor(android.graphics.Color.WHITE); v.draw(it) }
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
