@@ -27,6 +27,7 @@ jobs:
           name: render
           path: |
             android/app/build/render-out/*.png
+            android/app/build/render-out/*.txt
             android/admin/build/render-out/*.png
             android/app/build/reports/tests/**
             android/admin/build/reports/tests/**
