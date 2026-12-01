@@ -72,29 +72,29 @@ fun ReadScopeScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("رجوع", fontSize = 13.sp) }
             Spacer(Modifier.weight(1f))
         }
-        Text("إيه اللي بيتقري من رسايلك", fontWeight = FontWeight.Bold, color = INK, fontSize = 18.sp)
-        Text("كل اللي تحت ده متولّد من كود التطبيق نفسه، مش كلام مكتوب بالإيد.", fontSize = 11.sp, color = MUTED)
+        Text("إيه اللي بيتقري من رسايلك", fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), fontSize = 18.sp)
+        Text("كل اللي تحت ده متولّد من كود التطبيق نفسه، مش كلام مكتوب بالإيد.", fontSize = 11.sp, color = Color(0xFF6B7A76))
         Spacer(Modifier.height(10.dp))
 
         SectionCard("المصادر اللي بتتقرا (${ReadScope.sources.size})") {
-            ReadScope.sources.forEach { s -> Text("• ${s.label} — ${s.kind}", fontSize = 12.sp, color = INK, modifier = Modifier.padding(vertical = 1.dp)) }
-            Text("أي مرسل تاني تختاره بنفسك من \"إضافة بنك أو مصدر\" بيتقرا كمان.", fontSize = 11.sp, color = MUTED, modifier = Modifier.padding(top = 4.dp))
+            ReadScope.sources.forEach { s -> Text("• ${s.label} — ${s.kind}", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
+            Text("أي مرسل تاني تختاره بنفسك من \"إضافة بنك أو مصدر\" بيتقرا كمان.", fontSize = 11.sp, color = Color(0xFF6B7A76), modifier = Modifier.padding(top = 4.dp))
         }
         SectionCard("بيتسجل مع كل عملية") {
-            ReadScope.recorded.forEach { Text("• $it", fontSize = 12.sp, color = INK, modifier = Modifier.padding(vertical = 1.dp)) }
+            ReadScope.recorded.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
         }
         SectionCard("بيتبعت لحسابك على السيرفر") {
-            ReadScope.uploaded.forEach { Text("• $it", fontSize = 12.sp, color = INK, modifier = Modifier.padding(vertical = 1.dp)) }
-            Text("ده عشان الحساب يبان على أجهزتك التانية. مش بيتبعت لأي حد تاني.", fontSize = 11.sp, color = MUTED, modifier = Modifier.padding(top = 4.dp))
+            ReadScope.uploaded.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
+            Text("ده عشان الحساب يبان على أجهزتك التانية. مش بيتبعت لأي حد تاني.", fontSize = 11.sp, color = Color(0xFF6B7A76), modifier = Modifier.padding(top = 4.dp))
         }
         SectionCard("بيفضل على الموبايل بس") {
-            ReadScope.localOnly.forEach { Text("• $it", fontSize = 12.sp, color = INK, modifier = Modifier.padding(vertical = 1.dp)) }
+            ReadScope.localOnly.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
         }
         SectionCard("بيتجاهل ومش بيتسجل كعملية") {
-            ReadScope.ignored.forEach { Text("• $it", fontSize = 12.sp, color = INK, modifier = Modifier.padding(vertical = 1.dp)) }
+            ReadScope.ignored.forEach { Text("• $it", fontSize = 12.sp, color = Color(0xFF0F172A), modifier = Modifier.padding(vertical = 1.dp)) }
         }
         Spacer(Modifier.height(8.dp))
-        Text("مفيش قراءة لأي رسالة من مرسل مش في القايمة دي ومش مختاره بنفسك.", fontSize = 10.sp, color = MUTED)
+        Text("مفيش قراءة لأي رسالة من مرسل مش في القايمة دي ومش مختاره بنفسك.", fontSize = 10.sp, color = Color(0xFF6B7A76))
     }
 }
 
@@ -104,7 +104,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(16.dp))
             .background(Th.card).padding(14.dp)
     ) {
-        Text(title, fontWeight = FontWeight.Bold, color = INK, fontSize = 13.sp)
+        Text(title, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), fontSize = 13.sp)
         Spacer(Modifier.height(5.dp))
         content()
     }
