@@ -37,6 +37,7 @@ private val TAmber = Color(0xFFFFF4E5)
 private val TAmberInk = Color(0xFF8A5A00)
 private val TNote = Color(0xFFE8F3EE)
 private val TLine = Color(0xFFB9C7C0)
+private val TDim = Color(0xFFA7B5AE)
 
 data class ReviewRule(
     val name: String, val rx: String, val type: String,
@@ -304,14 +305,14 @@ fun TypedFlagsContent(f: TypedFlags, busy: Boolean, msg: String, onChange: (Type
                     onClick = { onChange(f.copy(feedIntervalSec = (f.feedIntervalSec - 15).coerceAtLeast(f.min))) },
                     enabled = f.feedIntervalSec > f.min,
                     border = BorderStroke(1.dp, TLine),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk, disabledContentColor = TDim)
                 ) { Text("-", fontSize = 16.sp) }
                 Text("${f.feedIntervalSec}", Modifier.padding(horizontal = 14.dp), fontWeight = FontWeight.Bold, color = TInk)
                 OutlinedButton(
                     onClick = { onChange(f.copy(feedIntervalSec = (f.feedIntervalSec + 15).coerceAtMost(f.max))) },
                     enabled = f.feedIntervalSec < f.max,
                     border = BorderStroke(1.dp, TLine),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TInk, disabledContentColor = TDim)
                 ) { Text("+") }
             }
         }
