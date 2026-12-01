@@ -77,7 +77,10 @@ class HomeOldRowsRenderTest {
                 val shown = if (revealed.value) all else all.filter { it.date >= anchor }
                 Column(Modifier.width(390.dp)) {
                     HomeTab(
-                        list = shown, income = 1_297.5, expense = 0.0, devs = emptyList(), filter = "", setFilter = {},
+                        list = shown,
+                        income = shown.filter { it.type == "IN" }.sumOf { it.amount },
+                        expense = shown.filter { it.type == "OUT" }.sumOf { it.amount },
+                        devs = emptyList(), filter = "", setFilter = {},
                         onOpen = {}, onAll = {}, onType = {}, onLogout = {}, local = false, upd = null, info = "", onUpdate = {},
                         hiddenOld = if (revealed.value) 0 else 1, onRevealOld = { revealed.value = true }
                     )

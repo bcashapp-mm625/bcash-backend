@@ -98,17 +98,17 @@ class AdminScreensRenderTest {
 
     @Test fun renderTypedFlags() {
         // الافتراضيات: قواعد القراءة مقفولة، كل ١٥ ثانية، القديمة مسموح بيها، أسماء الأطراف مقفولة
-        show(2250) {
+        show(2700) {
             TypedFlagsContent(f = TypedFlags(false, 15, 15, 300, oldTxAllowed = true, partyNames = false), busy = false, msg = "", onChange = {}, onSave = {})
         }
-        shot("s2-typed-flags", 2250)
+        shot("s2-typed-flags", 2700)
     }
 
     @Test fun renderTypedFlagsBothNewSwitchesFlipped() {
         // الحالة التانية: الأدمن قافل إظهار القديمة وسامح بأسماء الأطراف
-        show(2250) {
+        show(2700) {
             TypedFlagsContent(f = TypedFlags(true, 60, 15, 300, oldTxAllowed = false, partyNames = true), busy = false, msg = "اتحفظ", onChange = {}, onSave = {})
         }
-        shot("s2b-typed-flags-flipped", 2250)
+        shot("s2b-typed-flags-flipped", 2700)
     }
 }
