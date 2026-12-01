@@ -43,3 +43,22 @@ class Batch12Test {
         assertNotNull(p); assertEquals(350.5, p!!.amount, 0.001)
     }
 }
+
+/** Regression: the admin Rules tab publishes to /api/v1/admin/parser-rules, so the app must read the same versioned route. */
+class ParserRulesPathTest {
+    @Test fun rulesPathIsTheVersionedRoute() {
+        assertEquals("/api/v1/parser-rules", RemoteRules.RULES_PATH)
+    }
+    @Test fun rulesPathIsNotTheBareHostRoute() {
+        assertTrue(RemoteRules.RULES_PATH.startsWith("/api/v1/"))
+        assertNotEquals("/parser-rules", RemoteRules.RULES_PATH)
+    }
+    /** The path fix must not relax the hardened exclusions or matching limits. */
+    @Test fun hardenedLimitsStillApplyToRemoteRules() {
+        val r = RemoteRules.parseRules("[{\"rx\":\"([0-9,.]+) جنيه\",\"type\":\"IN\",\"amount\":1}]")
+        assertNull(RemoteRules.applyWith(r, "رمز التحقق 123456 صالح 5 دقائق مبلغ 500 جنيه"))
+        assertNull(RemoteRules.applyWith(r, "تم رفض خصم 200 جنيه"))
+        assertFalse(RemoteRules.safeRx("(a+)+b"))
+        assertEquals(20_000, RemoteRules.STEP_LIMIT)
+    }
+}

@@ -68,10 +68,13 @@ object RemoteRules {
         rules = parseRules(c.getSharedPreferences("bcash", Context.MODE_PRIVATE).getString("remote_rules", "[]") ?: "[]")
     }
 
+    /** مسار الـ API للقواعد. لازم يطابق راوت السيرفر /api/v1/parser-rules في routes6.js. */
+    const val RULES_PATH = "/api/v1/parser-rules"
+
     /** بيجيب القواعد من السيرفر ويحفظها (لازم يتنده من thread خلفي). */
     fun refresh(c: Context) {
         runCatching {
-            val r = Api.raw(c, "/parser-rules", "GET", null)
+            val r = Api.raw(c, RULES_PATH, "GET", null)
             val arr = r.optJSONArray("rules") ?: return
             c.getSharedPreferences("bcash", Context.MODE_PRIVATE).edit().putString("remote_rules", arr.toString()).apply()
             load(c)
