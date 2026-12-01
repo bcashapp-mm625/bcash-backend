@@ -31,4 +31,33 @@ object RemoteFlags {
             ?: MIN_FEED_SEC
         return Cfg(on, sec)
     }
+
+    /** آخر أعلام معروفة على الجهاز (بتتقرأ من غير نت). */
+    const val KEY_CACHE = "remote_flags"
+
+    private fun sp(c: android.content.Context) = c.getSharedPreferences("bcash", android.content.Context.MODE_PRIVATE)
+
+    /** القيم المحفوظة. مفيش حاجة محفوظة أو الحاجة بايظة = الافتراضي (مقفول / ١٥ ثانية). */
+    fun cached(c: android.content.Context): Cfg {
+        val raw = sp(c).getString(KEY_CACHE, null) ?: return Cfg()
+        val m = runCatching {
+            val o = org.json.JSONObject(raw)
+            o.keys().asSequence().associateWith { o.optString(it) }
+        }.getOrDefault(emptyMap())
+        return parse(m)
+    }
+
+    /** بيقص القيم ويحفظها، وبيرجع المفروض مش الخام. */
+    fun store(c: android.content.Context, flags: Map<String, String>): Cfg {
+        val cfg = parse(flags)
+        val o = org.json.JSONObject()
+            .put("parser_rules_enabled", if (cfg.parserRulesEnabled) "true" else "false")
+            .put("feed_interval_sec", cfg.feedIntervalSec.toString())
+        sp(c).edit().putString(KEY_CACHE, o.toString()).apply()
+        return cfg
+    }
+
+    /** فترة سحب الإشعارات بالميلي ثانية. مفيش قيمة أسرع من ١٥ ثانية ولا أبطأ من ٣٠٠. */
+    fun feedMs(c: android.content.Context): Long =
+        cached(c).feedIntervalSec.coerceIn(MIN_FEED_SEC, MAX_FEED_SEC) * 1000L
 }

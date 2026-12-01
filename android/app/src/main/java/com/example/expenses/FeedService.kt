@@ -25,8 +25,15 @@ class FeedService : Service() {
             if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(7, n)
         } catch (_: Throwable) { stopSelf(); return START_NOT_STICKY }
         if (job?.isActive != true) job = scope.launch {
+            var flagsAt = 0L
             while (isActive) {
                 if (Prefs.token(applicationContext) != null) runCatching {
+                    // فترة السحب من الأعلام المدعومة (١٥..٣٠٠ ثانية). بتتقرأ من السيرفر كل ١٠ دقايق
+                    // وبعد كده بتتخدم من الكاش، عشان الرقم يفضل شغال من غير نت.
+                    if (System.currentTimeMillis() - flagsAt > FLAGS_EVERY_MS) {
+                        runCatching { RemoteFlags.store(applicationContext, RemoteCfg.flags(applicationContext)) }
+                        flagsAt = System.currentTimeMillis()
+                    }
                     val f = Api.feed(applicationContext)
                     f.notes.forEach { (t, b) -> Notify.push(applicationContext, t, b) }
                     f.txs.forEach { x ->
@@ -39,7 +46,7 @@ class FeedService : Service() {
                 }
                 runCatching { Advisor.dailyNotify(applicationContext) }
                 runCatching { BillAlert.check(applicationContext) }
-                delay(15000)
+                delay(RemoteFlags.feedMs(applicationContext))
             }
         }
         return START_STICKY
@@ -48,6 +55,9 @@ class FeedService : Service() {
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
     companion object {
+        /** كل قد إيه بنسأل السيرفر عن الأعلام. السحب نفسه بيستخدم الرقم اللي جاي من الأعلام. */
+        private const val FLAGS_EVERY_MS = 10 * 60 * 1000L
+
         fun start(c: Context) {
             if (Prefs.token(c) == null) return
             runCatching {

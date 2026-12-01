@@ -78,6 +78,38 @@ class RemoteFlagsTest {
         assertNull(RemoteRules.apply(sample))
     }
 
+    // ---- feed interval (the admin flag that actually drives the service) ----
+
+    @Test fun feedIntervalComesFromTheSavedFlags() {
+        assertEquals(RemoteFlags.MIN_FEED_SEC * 1000L, RemoteFlags.feedMs(ctx))
+        RemoteFlags.store(ctx, mapOf("feed_interval_sec" to "60"))
+        assertEquals(60, RemoteFlags.cached(ctx).feedIntervalSec)
+        assertEquals(60_000L, RemoteFlags.feedMs(ctx))
+    }
+
+    @Test fun savedIntervalIsClampedBeforeItIsStored() {
+        assertEquals(RemoteFlags.MIN_FEED_SEC, RemoteFlags.store(ctx, mapOf("feed_interval_sec" to "1")).feedIntervalSec)
+        assertEquals(15_000L, RemoteFlags.feedMs(ctx))
+        assertEquals(RemoteFlags.MAX_FEED_SEC, RemoteFlags.store(ctx, mapOf("feed_interval_sec" to "99999")).feedIntervalSec)
+        assertEquals(300_000L, RemoteFlags.feedMs(ctx))
+    }
+
+    @Test fun brokenOrUnknownSavedFlagsFallBackToTheDefault() {
+        prefs().edit().putString(RemoteFlags.KEY_CACHE, "not json").commit()
+        assertEquals(RemoteFlags.MIN_FEED_SEC, RemoteFlags.cached(ctx).feedIntervalSec)
+        prefs().edit().putString(RemoteFlags.KEY_CACHE, "{\"feed_interval_sec\":\"abc\",\"something_else\":\"1\"}").commit()
+        assertEquals(15_000L, RemoteFlags.feedMs(ctx))
+        assertFalse(RemoteFlags.cached(ctx).parserRulesEnabled)
+    }
+
+    @Test fun savingTheFlagDoesNotMakeRemoteRulesRun() {
+        RemoteFlags.store(ctx, mapOf("parser_rules_enabled" to "true"))
+        assertTrue(RemoteFlags.cached(ctx).parserRulesEnabled)
+        prefs().edit().putString(RemoteRules.KEY_STAGED, ruleJson).commit()
+        RemoteRules.load(ctx)
+        assertNull(RemoteRules.apply(sample))
+    }
+
     @Test fun stagedRulesDoNotBecomeActiveEvenWhenGateIsOpen() {
         prefs().edit().putBoolean("rules_live", true).putString(RemoteRules.KEY_STAGED, ruleJson).commit()
         RemoteRules.load(ctx)

@@ -1,9 +1,15 @@
-B Cash 1.88.0
+B Cash 1.89.0
 
-- Review decisions and balance: a message the app can't read no longer changes your balance before you decide. The balance is applied only after you choose, and a save that fails leaves nothing half-applied.
-- Excluded rows no longer affect the tools and insights totals. Your backup/export still contains every row, excluded ones included.
-- Remote parser rules now load from the correct API route, but they stay staged and off. No rule runs until a reviewed set is explicitly enabled on the phone.
+- Home wallet balances now move with your transactions. Each wallet shows its last official balance plus the movements after it, and the total follows. A real balance message or "تحديث الرصيد" puts it back on the official figure. While the figure is calculated from movements it is marked تقديري.
+- Admin app: two new screens. "مراجعة القواعد" shows each staged rule with how many samples it matches, how many conflict, and a safety check, then activates a set only after you confirm you reviewed it, or rejects it, or rolls back to the previous version. "أعلام مدعومة" edits two keys only: parser_rules_enabled and feed_interval_sec (15 to 300 seconds).
+- The feed interval flag now does something. The app fetches admin notifications and the account's other-phone transactions at the interval the admin sets (15 to 300 seconds, default 15). The value is re-read from the server every 10 minutes and cached, so the service keeps its interval with no internet.
 
-Still not delivered: the admin flags tab has no working switch in the app yet, and admin classification work does not flow back into the app. Only two flag keys are understood (parser_rules_enabled, feed_interval_sec) and neither is wired to anything.
+Still not delivered:
+- Parser rules stay staged and off. Activating a set on the server only changes which rules phones receive; a rule still does not run on a phone until the local gate is opened there, and that gate stays closed by default. The parser_rules_enabled flag does not open it.
+- The "السماح برسائل ما قبل التثبيت" (old_enabled) default is unchanged.
+- Admin classification work does not flow back into the app. Pairing and access work is not in this release.
 
-Limits: exclusions are saved on this phone only. They do not delete the copy on the server and do not clean up other devices or the account. Rows already uploaded stay on the server.
+Limits:
+- The estimated balance is only as good as the parsed transactions. A missed or duplicated transaction shifts it until the next official balance arrives, and it can show a negative number if movements exceed the last balance.
+- None of this was tested on a real phone or against the live server with real data; the checks are unit tests on synthetic data plus renders of the admin screens.
+- Exclusions stay on this phone only. They do not delete the copy on the server.
