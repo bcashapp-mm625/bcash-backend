@@ -221,6 +221,7 @@ fun Home(onLogout: () -> Unit) {
     var notifOn by remember { mutableStateOf(Prefs.notifOn(ctx)) }
     var other by remember { mutableStateOf(Prefs.otherOn(ctx)) }
     var detail by remember { mutableStateOf<Tx?>(null) }
+    var readScope by remember { mutableStateOf(false) }
     var selMode by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<Long>() }
     var bulkTag by remember { mutableStateOf(false) }
@@ -355,6 +356,7 @@ fun Home(onLogout: () -> Unit) {
                 TextButton(onClick = { val back = lastDel; lastDel = emptyList(); scope.launch { withContext(Dispatchers.IO) { back.forEach { dao.insert(it.copy(id = 0)) }; if (!local) runCatching { Api.pushTransactions(ctx, back) } }; info = "اتسترجعت ${back.size} عملية" } }) { Text("تراجع", color = Color(0xFF7FE0BF), fontWeight = FontWeight.Bold) }
             }
             if (detail != null) DetailScreen(detail!!, income, expense, onBack = { detail = null }, onDelete = { deleteTx(listOf(it)) })
+            if (readScope) ReadScopeScreen(onBack = { readScope = false })
             else when (tab) {
                 0 -> HomeTab(visible, income, expense, devs, filterPhone, { filterPhone = it }, onOpen = { detail = it }, onAll = { typeFilter = ""; tab = 1 }, onType = { typeFilter = it; tab = 1 }, onLogout = onLogout, local = local, upd = upd, info = info, hiddenOld = hiddenOld, onRevealOld = { showOld = true; Prefs.setShowOld(ctx, true) }, onUpdate = { u ->
                     info = "بينزّل التحديث، وهيفتح التثبيت أول ما يخلص"
@@ -364,7 +366,7 @@ fun Home(onLogout: () -> Unit) {
                     visible.filter { typeFilter.isBlank() || it.type == typeFilter }, unassigned.filter { typeFilter.isBlank() || it.type == typeFilter }, typeFilter, { typeFilter = it },
                     showOld, oldAllowed, { showOld = it; Prefs.setShowOld(ctx, it) },
                     selMode, selected, { selMode = it; if (!it) selected.clear() },
-                    onOpen = { detail = it }, onDeleteSel = { deleteTx(visible.filter { t -> t.id in selected }) }, onDeleteAll = { confirmAll = true }
+                    onOpen = { detail = it }, onDeleteSel = { deleteTx(visible.filter { t -> t.id in selected }) }, onDeleteAll = { confirmAll = true }, onReadScope = { readScope = true }
                 )
                 2 -> if (Paywall.gated(ctx, "stats")) PaywallScreen() else StatsTab(noInternal(visible), period) { period = it }
                 3 -> if (Paywall.gated(ctx, "subs")) PaywallScreen() else if (subsOn) SubsTab(visible) else DisabledSubs()
@@ -615,7 +617,8 @@ fun HomeTab(
 @Composable
 private fun MessagesTab(
     list00: List<Tx>, unassigned: List<Tx>, typeFilter: String, setType: (String) -> Unit, showOld: Boolean, oldAllowed: Boolean, setShowOld: (Boolean) -> Unit,
-    selMode: Boolean, selected: MutableList<Long>, setSel: (Boolean) -> Unit, onOpen: (Tx) -> Unit, onDeleteSel: () -> Unit, onDeleteAll: () -> Unit
+    selMode: Boolean, selected: MutableList<Long>, setSel: (Boolean) -> Unit, onOpen: (Tx) -> Unit, onDeleteSel: () -> Unit, onDeleteAll: () -> Unit,
+    onReadScope: () -> Unit = {}
 ) {
     val fmtDay = remember { SimpleDateFormat("EEEE d MMMM", Locale("ar")) }
     val today = dayKey(System.currentTimeMillis()); val yest = dayKey(System.currentTimeMillis() - 86_400_000L)
@@ -646,6 +649,9 @@ private fun MessagesTab(
     val base = list0.filter { (wFilter.isEmpty() || wOf(it) == wFilter) && (nFilter.isEmpty() || nOf(it) == nFilter) }
     val list1 = if (svcOnly && wFilter.isNotEmpty()) base.filter { Services.kind(it) != null } else base
     val list1t = if (tagF.isEmpty()) list1 else list1.filter { tagF in TxMeta.tags(ctx, it) }
+    var shown by remember { mutableStateOf(Paging.PAGE) }
+    // أي تغيير في البحث أو الفلتر بيرجّع العرض لأول صفحة، عشان الصفحات متتقلبش
+    LaunchedEffect(query, typeFilter, wFilter, nFilter, svcOnly, tagF, un) { shown = Paging.PAGE }
     val list = if (query.isBlank()) list1t else list1t.filter { t -> val q = query.trim(); t.party.contains(q, true) || t.sender.contains(q, true) || t.body.contains(q, true) || Category.of(t).contains(q) || t.amount.toString().contains(q) || TxMeta.note(ctx, t).contains(q, true) || TxMeta.tags(ctx, t).any { it.contains(q.removePrefix("#"), true) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (selMode) 170.dp else 100.dp)) {
         item(key = "hdr") { Column(Modifier.fillMaxWidth()) {
@@ -780,9 +786,11 @@ private fun MessagesTab(
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("الكل", typeFilter == "") { setType("") }; Pill("دخل", typeFilter == "IN") { setType("IN") }; Pill("صرف", typeFilter == "OUT") { setType("OUT") }
         }
+        SoftBtn("🔍 إيه اللي بيتقري من رسايلك", Th.c(0xFFEEF1FF), Color(0xFF4C5FD5), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { onReadScope() }
         if (list.isEmpty()) Text("مفيش رسائل هنا.", Modifier.fillMaxWidth().padding(32.dp), color = MUTED, textAlign = TextAlign.Center)
         } }
-            val groups = list.groupBy { dayKey(it.date) }
+            val paged = Paging.page(list, shown)
+            val groups = paged.groupBy { dayKey(it.date) }
             groups.forEach { (k, items) ->
                 item(key = "h$k") {
                     Text(if (k == today) "اليوم" else if (k == yest) "أمس" else fmtDay.format(Date(items.first().date)), Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), fontWeight = FontWeight.Bold, color = INK, fontSize = 13.sp)
@@ -791,6 +799,11 @@ private fun MessagesTab(
                     TxRow(t, selMode, t.id in selected,
                         onTap = { if (selMode) { if (t.id in selected) selected.remove(t.id) else selected.add(t.id) } else onOpen(t) },
                         onLong = { if (!selMode) { setSel(true); selected.add(t.id) } })
+                }
+            }
+            if (Paging.remaining(list, shown) > 0) item(key = "more") {
+                SoftBtn("المزيد (${Paging.remaining(list, shown)} فاضل)", Th.c(0xFFEEF1FF), Color(0xFF4C5FD5), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    shown = Paging.next(shown, list.size)
                 }
             }
     }

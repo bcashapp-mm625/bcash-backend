@@ -142,6 +142,12 @@ fun DupReviewCardContent(raw: List<Tx>) {
 
 @Composable
 fun TxWhy(t: Tx) {
-    Text(if (t.body.startsWith("[يدوي]")) "العملية دي مضافة يدوي، اتحسبت زي ما كتبتها." else Diag.explain(t.sender, t.body).joinToString("\n"),
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF1F3FB)).padding(12.dp), fontSize = 12.sp, color = Color(0xFF667085))
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val lines = androidx.compose.runtime.remember(t.id, t.sender, t.body, t.amount, t.type) {
+        if (t.body.startsWith("[يدوي]")) listOf("العملية دي مضافة يدوي، اتحسبت زي ما كتبتها.")
+        else Explain.why(t, Wallets.detect(t.sender, t.body) in Wallets.added(ctx))
+    }
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFF1F3FB)).padding(12.dp)) {
+        lines.forEach { l -> Text("• $l", fontSize = 12.sp, color = Color(0xFF667085), modifier = Modifier.padding(vertical = 1.dp)) }
+    }
 }

@@ -31,6 +31,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
         </receiver>
         <service android:name=".FeedService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <receiver android:name=".ExcludeReceiver" android:exported="false">
+            <intent-filter><action android:name="com.bcash.EXCLUDE_TX"/></intent-filter>
+        </receiver>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
         </receiver>

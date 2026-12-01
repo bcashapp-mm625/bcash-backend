@@ -56,7 +56,7 @@ object Notify {
                 c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val n: Notification = NotificationCompat.Builder(c, CH)
+            val n: Notification = NotifyActions.attach(NotificationCompat.Builder(c, CH), c, t, open)
                 .setSmallIcon(if (inc) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_sys_upload_done)
                 .setContentTitle(title)
                 .setContentText(who.ifBlank { body.replace("\n", " ") })
@@ -70,6 +70,22 @@ object Notify {
                 .setContentIntent(open)
                 .build()
             c.getSystemService(NotificationManager::class.java).notify((t.date / 1000).toInt(), n)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** إشعار احتياطي: لو زرار الاستبعاد مقدرش ينفّذ، التكة بتفتح التطبيق بدل ما تروح ولا حاجة. */
+    fun fallback(c: Context, title: String, body: String) {
+        try {
+            ensure(c)
+            val open = PendingIntent.getActivity(
+                c, 3, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            val n = NotificationCompat.Builder(c, CH_OTHER).setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true).setContentIntent(open).build()
+            c.getSystemService(NotificationManager::class.java).notify(("fb" + title.hashCode()).hashCode(), n)
         } catch (_: Throwable) {
         }
     }
