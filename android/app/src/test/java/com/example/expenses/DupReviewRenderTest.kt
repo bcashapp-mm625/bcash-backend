@@ -98,7 +98,8 @@ class DupReviewRenderTest {
     @Test fun renderLargeFont() { show(1.6f); rule.waitForIdle(); shot("04-font-1.6") }
 
     @Test fun corruptStateIsVisible() {
-        ctx.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE).edit().putStringSet("x", setOf("garbage", "1")).commit()
+        // بعد الترقية، الاستبعاد بيتخزن بمفتاح محتوى. أي جزء مش بالشكل ده بيتجاهل ويتعرض كتنبيه.
+        ctx.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE).edit().putInt("v", 2).putStringSet("x", setOf("garbage")).commit()
         show(); rule.waitForIdle()
         rule.onNodeWithText("فيه 1 قرار", substring = true).assertExists()
         shot("05-corrupt-notice")
