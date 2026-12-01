@@ -21,8 +21,8 @@ import org.robolectric.annotation.GraphicsMode
 class A11yAndSplitTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private fun role(r: Role) = SemanticsMatcher("role $r") { it.config.getOrNull(SemanticsProperties.Role) == r }
-    private fun sel(v: Boolean) = SemanticsMatcher("selected $v") { it.config.getOrNull(SemanticsProperties.Selected) == v }
+    private fun role(r: Role) = SemanticsMatcher("role $r") { SemanticsProperties.Role in it.config && it.config[SemanticsProperties.Role] == r }
+    private fun sel(v: Boolean) = SemanticsMatcher("selected $v") { SemanticsProperties.Selected in it.config && it.config[SemanticsProperties.Selected] == v }
 
     @Test fun tabsPillsAndButtonsAnnounceRoleAndState() {
         rule.setContent {
