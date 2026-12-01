@@ -42,6 +42,7 @@ class PagingTest {
         val p2 = Paging.page(visible, Paging.next(Paging.PAGE, visible.size))
         assertFalse(p1.any { DupReview.keyOf(it) in excluded })
         assertFalse(p2.any { DupReview.keyOf(it) in excluded })
-        assertEquals(visible.size, p2.size)
+        assertEquals(minOf(visible.size, Paging.PAGE * 2), p2.size)
+        assertEquals("الصفحة الأخيرة بتوصل لآخر صف", visible.size, Paging.page(visible, 1000).size)
     }
 }
