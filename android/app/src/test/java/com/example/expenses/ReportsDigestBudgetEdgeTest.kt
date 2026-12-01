@@ -24,8 +24,8 @@ class ReportsDigestBudgetEdgeTest {
         val d = Digest.summarize(l, s)
         assertEquals(500.0, d.inSum, 0.001)
         assertEquals(1, d.inCount)
-        assertEquals("b", d.topParty)
-        assertEquals(55.0 > 50.0, true)
+        assertEquals("a", d.topParty)
+        assertEquals(55.0, d.topAmount, 0.001)
     }
     @Test fun digestTopPartyGroupsAmountsPerParty() {
         val s = 10 * DAY
