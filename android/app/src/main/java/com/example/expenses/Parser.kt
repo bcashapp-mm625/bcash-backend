@@ -3,7 +3,7 @@ package com.example.expenses
 data class Parsed(val amount: Double, val type: String, val party: String)
 
 object Parser {
-    private val amountRx = Regex("""(\d[\d,]*(?:\.\d+)?)\s*(?:جنيه|جنية|ج\.?م|ج(?![\p{L}])|EGP|LE|L\.E)""", RegexOption.IGNORE_CASE)
+    private val amountRx = Regex("""(\d[\d,]*(?:\.\d+)?)\s*(?:جنيه|جنية|ج\.?م|EGP|LE|L\.E)""", RegexOption.IGNORE_CASE)
     private val amountRx2 = Regex("""(?:EGP|LE|L\.E|مبلغ)\s*:?\s*(\d[\d,]*(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
     private val amountRx3 = Regex("""(?:خصم|موبايلك\s+ب)\s*(\d[\d,]*(?:\.\d+)?)""")
     private val toRx = Regex("""(?:إلى|الى)\s*:?\s*(\+?\d{8,}|[\p{L}][\p{L} .]{1,32})""")
