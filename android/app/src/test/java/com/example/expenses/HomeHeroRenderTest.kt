@@ -97,18 +97,18 @@ class HomeHeroRenderTest {
     private fun count(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().size
 
     /** الأرقام بتتحسب في LaunchedEffect، فبنستنى النص يظهر بدل ما نفترض إنه جاهز. */
-    private fun awaitText(text: String) {
-        val end = System.currentTimeMillis() + 15_000
+    private fun awaitText(text: String, n: Int = 1) {
+        val end = System.currentTimeMillis() + 20_000
         while (System.currentTimeMillis() < end) {
             rule.waitForIdle()
-            if (count(text) > 0) return
+            if (count(text) >= n) return
             Thread.sleep(50)
         }
     }
 
     @Test fun headerEqualsTheSumOfTheWalletCards() {
         show()
-        awaitText(fmt(92_602.64) + " ج.م")
+        awaitText(fmt(92_602.64) + " ج.م", 2)
         // 140,000 - 50,000 + 1,305.14 + 1,297.5 = 92,602.64 (الرقم القديم كان 141,305.14 = مجموع الرصيد الرسمي بس)
         assertEquals("الرقم الكبير + سطر الإجمالي جوه الكارت", 2, count(fmt(92_602.64) + " ج.م"))
         assertEquals("الرقم القديم مالوش وجود", 0, count(fmt(141_305.14) + " ج.م"))
@@ -123,7 +123,7 @@ class HomeHeroRenderTest {
         val big = rows.first { it.amount == 50_000.0 }
         DupReview.exclude(ctx, big)
         show()
-        awaitText(fmt(142_602.64) + " ج.م")
+        awaitText(fmt(142_602.64) + " ج.م", 2)
         // بعد استبعاد حركة الـ 50,000: 140,000 + 2,602.64 = 142,602.64
         assertEquals(2, count(fmt(142_602.64) + " ج.م"))
         assertEquals(0, count(fmt(90_000.0) + " ج.م"))

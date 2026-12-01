@@ -60,7 +60,14 @@ object Diag {
 fun ReconcileCard(list: List<Tx>) {
     val added = Wallets.added(androidx.compose.ui.platform.LocalContext.current)
     val g = remember(list.size, added) { Reconcile.gaps(list).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet } }
-    if (g.isEmpty()) return
+    val st = ImportRun.state.value
+    if (g.isEmpty()) {
+        if (st is ImportState.Done && ImportRun.gapWalletsBefore.isNotEmpty()) {
+            val closed = ImportRun.closedWallets(ImportRun.gapWalletsBefore, emptySet())
+            ImportClosedCard(st, closed) { ImportRun.state.value = ImportState.Idle; ImportRun.gapWalletsBefore = emptySet() }
+        }
+        return
+    }
     val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
@@ -68,6 +75,7 @@ fun ReconcileCard(list: List<Tx>) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         ImportGapAction(ImportRun.state.value) {
+            ImportRun.gapWalletsBefore = g.map { it.wallet }.toSet()
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 ImportRun.state.value = ImportState.Failed("إذن الرسائل مش مفعل. فعّله من الإعدادات واضغط تاني")
             } else scope.launch { ImportRun.run { p -> Importer.importInbox(ctx.applicationContext, 2000, p) } }
@@ -90,5 +98,16 @@ fun DiagCard() {
             Button(enabled = b.isNotBlank(), onClick = { res = Diag.explain(s, b) }) { Text("حلل") }
             res.forEach { Text(it, fontSize = 12.sp) }
         }
+    }
+}
+
+/** بعد الاستيراد لو الفرق اتقفل: الكارت بيفضل ويقول أنهي محفظة والنتيجة، لحد ما المستخدم يقفله. */
+@Composable
+fun ImportClosedCard(st: ImportState.Done, closed: List<String>, onDismiss: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFE3F6EF)).padding(14.dp)) {
+        Text("✔ فرق الرصيد اتقفل", fontWeight = FontWeight.Bold, color = Color(0xFF0B6B4B))
+        if (closed.isNotEmpty()) Text("المحفظة: " + closed.joinToString("، "), fontSize = 11.sp, color = Color(0xFF0B6B4B))
+        Text(ImportRun.label(st), fontSize = 11.sp, color = Color(0xFF0B6B4B))
+        TextButton(onClick = onDismiss) { Text("تمام") }
     }
 }

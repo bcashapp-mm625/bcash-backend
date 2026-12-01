@@ -37,4 +37,9 @@ class ImportRunTest {
         assertFalse(called)
         ImportRun.state.value = ImportState.Idle
     }
+    @Test fun closedWallets() {
+        assertEquals(listOf("بنك مصر", "فودافون كاش"), ImportRun.closedWallets(setOf("فودافون كاش", "بنك مصر", "CIB"), setOf("CIB")))
+        assertTrue(ImportRun.closedWallets(setOf("CIB"), setOf("CIB")).isEmpty())
+        assertTrue(ImportRun.closedWallets(emptySet(), emptySet()).isEmpty())
+    }
 }

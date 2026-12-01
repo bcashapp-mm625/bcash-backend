@@ -31,6 +31,10 @@ sealed class ImportState {
 
 object ImportRun {
     val state = mutableStateOf<ImportState>(ImportState.Idle)
+    /** المحافظ اللي كان فيها فرق وقت الضغط، عشان نقول أنهي فرق اتقفل. */
+    var gapWalletsBefore: Set<String> = emptySet()
+
+    fun closedWallets(before: Set<String>, now: Set<String>): List<String> = (before - now).sorted()
 
     fun label(s: ImportState): String = when (s) {
         is ImportState.Idle -> ""

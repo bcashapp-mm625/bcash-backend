@@ -68,6 +68,19 @@ class ImportGapRenderTest {
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun renderClosedCard() {
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) {
+                Column(Modifier.width(390.dp).background(Color.White).padding(8.dp)) {
+                    ImportClosedCard(ImportState.Done(3, 2000), listOf("فودافون كاش")) {}
+                    ImportClosedCard(ImportState.Done(0, 2000), emptyList()) {}
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("04-import-closed", 700)
+    }
+
     @Test fun renderStates() {
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) {
