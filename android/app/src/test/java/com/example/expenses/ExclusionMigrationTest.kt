@@ -86,11 +86,11 @@ class ExclusionMigrationTest {
         val first = insert(msg(anchor + 5_000))
         val dup = insert(msg(anchor + 5_100))
         val bals = mapOf("بنك مصر" to (140_000.0 to anchor))
-        assertEquals(40_000.0, WalletStats.homeTotal(bals, rows()), 0.001)
+        assertEquals(40_000.0, WalletStats.homeTotal(bals, rows(), DupReview.excluded(ctx)), 0.001)
         DupReview.exclude(ctx, dup)
-        assertEquals(90_000.0, WalletStats.homeTotal(bals, rows()), 0.001)
+        assertEquals(90_000.0, WalletStats.homeTotal(bals, rows(), DupReview.excluded(ctx)), 0.001)
         DupReview.restore(ctx, dup)
-        assertEquals(40_000.0, WalletStats.homeTotal(bals, rows()), 0.001)
+        assertEquals(40_000.0, WalletStats.homeTotal(bals, rows(), DupReview.excluded(ctx)), 0.001)
         assertTrue(first.id != dup.id)
     }
 
