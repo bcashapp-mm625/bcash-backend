@@ -176,6 +176,37 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
   r = await j('GET', '/api/v1/parser-rules', null, userToken);
   check('turning it back off removes the party group again', r.body.rules.every(x => x.party === undefined), r.body.rules);
 
+  // user tags, internal notes, CSV export
+  r = await j('GET', '/api/v1/me', null, userToken);
+  const uid = r.body.id || (r.body.user && r.body.user.id);
+  check('test user id found', /^[0-9a-f-]{36}$/i.test(uid || ''), r.body);
+  r = await j('GET', '/api/v1/admin/users/' + uid + '/notes', null, A);
+  check('no notes yet: empty tags and note', r.code === 200 && r.body.tags.length === 0 && r.body.note === '', r);
+  r = await j('PUT', '/api/v1/admin/users/' + uid + '/notes', { tags: ['#VIP', 'vip', ' beta ', ''], note: ' يفضل الدعم بالتليفون ' }, A);
+  check('tags are cleaned and deduped, note trimmed', r.code === 200 && JSON.stringify(r.body.tags) === JSON.stringify(['VIP', 'vip', 'beta']) && r.body.note === 'يفضل الدعم بالتليفون', r);
+  r = await j('PUT', '/api/v1/admin/users/' + uid + '/notes', { note: 'تاني' }, A);
+  check('updating only the note keeps the tags', r.code === 200 && r.body.tags.length === 3 && r.body.note === 'تاني', r);
+  r = await j('PUT', '/api/v1/admin/users/' + uid + '/notes', { tags: 'x' }, A);
+  check('tags must be a list', r.code === 400, r);
+  r = await j('PUT', '/api/v1/admin/users/00000000-0000-4000-8000-000000000000/notes', { note: 'x' }, A);
+  check('unknown user is 404', r.code === 404, r);
+  r = await j('PUT', '/api/v1/admin/users/nope/notes', { note: 'x' }, A);
+  check('bad id is 400', r.code === 400, r);
+  r = await j('GET', '/api/v1/admin/users/' + uid + '/notes', null, userToken);
+  check('a normal user cannot read admin notes', r.code === 403 || r.code === 401, r);
+  r = await j('PUT', '/api/v1/admin/users/' + uid + '/notes', { note: 'x' }, userToken);
+  check('a normal user cannot write admin notes', r.code === 403 || r.code === 401, r);
+  r = await j('GET', '/api/v1/me', null, userToken);
+  check('notes never appear in the user own profile', !JSON.stringify(r.body).includes('تاني'), r.body);
+  r = await j('POST', '/api/v1/admin/users/export', null, A);
+  check('export is CSV with a header, the user and the tags', r.code === 200 && typeof r.body === 'string' && r.body.includes('id,email,created') && r.body.includes('plain@example.com') && r.body.includes('VIP vip beta'), String(r.body).slice(0, 300));
+  r = await j('POST', '/api/v1/admin/users/export', null, userToken);
+  check('a normal user cannot export', r.code === 403 || r.code === 401, r);
+  r = await j('GET', '/api/v1/admin/audit?limit=100', null, A);
+  const au = (r.body.items || r.body.rows || []);
+  check('note saves and the export are in the audit log', au.some(x => x.method === 'PUT' && x.path.endsWith('/notes')) && au.some(x => x.method === 'POST' && x.path === '/api/v1/admin/users/export'), au.slice(0, 3));
+  check('audit meta for notes does not copy the note text', !au.filter(x => x.path.endsWith('/notes')).some(x => String(x.meta).includes('تاني') || String(x.meta).includes('بالتليفون')), au.filter(x => x.path.endsWith('/notes')).map(x => x.meta));
+
   r = await j('GET', '/api/v1/admin/audit?limit=50', null, A);
   const paths = (r.body.items || r.body.rows || []).map(x => x.method + ' ' + x.path);
   const flagRows = (r.body.items || r.body.rows || []).filter(x => x.method === 'PUT' && x.path === '/api/v1/admin/app-flags');

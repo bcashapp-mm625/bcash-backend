@@ -270,6 +270,7 @@ require('./routes4')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes5')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes6')(app, { pool, auth, adminOnly, apiLimiter });
 require('./routes7')(app, { pool, auth, adminOnly, apiLimiter });
+require('./routes8')(app, { pool, auth, adminOnly, apiLimiter });
 const path = require('path');
 app.use(express.static(path.join(__dirname, 'public')));
 
