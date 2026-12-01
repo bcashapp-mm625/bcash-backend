@@ -70,7 +70,7 @@ async function adminOnly(req, res, next) {
   }
   if (req.method !== 'GET' || /\/admin\/users\/[0-9a-f-]{36}/.test(url)) {
     res.on('finish', () => {
-      const meta = Buffer.isBuffer(req.body) ? 'raw ' + req.body.length : JSON.stringify(Object.keys(req.body || {})).slice(0, 300);
+      const meta = req._auditMeta || (Buffer.isBuffer(req.body) ? 'raw ' + req.body.length : JSON.stringify(Object.keys(req.body || {})).slice(0, 300));
       pool.query('insert into admin_audit (admin_id, admin_email, role, method, path, status, ip, meta) values ($1,$2,$3,$4,$5,$6,$7,$8)',
         [req.user.sub, req.user.email, role, req.method, url.slice(0, 200), res.statusCode, req.ip, meta]).catch(() => {});
     });

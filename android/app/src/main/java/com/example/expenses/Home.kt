@@ -240,6 +240,11 @@ fun Home(onLogout: () -> Unit) {
             (filterPhone.isBlank() || (t.phone.ifBlank { ownPhone }) == filterPhone)
     }
     val visible = inScope.filter { Wallets.detect(it.sender, it.body) in addedW }
+    // حركات أقدم من تثبيت التطبيق ومخفية: بنقول للمستخدم إنها موجودة بدل ما الأرقام تبان ناقصة
+    val hiddenOld = if (!showOld && oldAllowed) merged.count {
+        it.date < installTs && Wallets.detect(it.sender, it.body) in addedW &&
+            (filterPhone.isBlank() || (it.phone.ifBlank { ownPhone }) == filterPhone)
+    } else 0
     val unassigned = inScope.filter { Wallets.detect(it.sender, it.body) !in addedW }
     val internalAll = remember(visible.size) { Transfers.internalIds(visible) }
     val reversedAll = remember(visible.size) { Transfers.reversalIds(visible) - internalAll }
@@ -351,7 +356,7 @@ fun Home(onLogout: () -> Unit) {
             }
             if (detail != null) DetailScreen(detail!!, income, expense, onBack = { detail = null }, onDelete = { deleteTx(listOf(it)) })
             else when (tab) {
-                0 -> HomeTab(visible, income, expense, devs, filterPhone, { filterPhone = it }, onOpen = { detail = it }, onAll = { typeFilter = ""; tab = 1 }, onType = { typeFilter = it; tab = 1 }, onLogout = onLogout, local = local, upd = upd, info = info, onUpdate = { u ->
+                0 -> HomeTab(visible, income, expense, devs, filterPhone, { filterPhone = it }, onOpen = { detail = it }, onAll = { typeFilter = ""; tab = 1 }, onType = { typeFilter = it; tab = 1 }, onLogout = onLogout, local = local, upd = upd, info = info, hiddenOld = hiddenOld, onRevealOld = { showOld = true; Prefs.setShowOld(ctx, true) }, onUpdate = { u ->
                     info = "بينزّل التحديث، وهيفتح التثبيت أول ما يخلص"
                     Updater.download(ctx, u.url, u.name) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 })
@@ -538,10 +543,27 @@ fun HomeHero(income: Double, expense: Double, onAll: () -> Unit) {
     Text(money(if (bal.isNotEmpty()) total else income - expense) + " ج.م", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, modifier = Modifier.clickable { onAll() })
 }
 
+/** سطر واحد بيقول إن فيه حركات أقدم من التثبيت مخفية، ومعاه زرار يعرضها. */
 @Composable
-private fun HomeTab(
+fun OldRowsHint(count: Int, onReveal: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(Th.c(0xFFEFF6F2)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("فيه $count حركة أقدم من تثبيت التطبيق، مخفية", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = INK)
+            Text("مش داخلة في الأرقام. اعرضها لو عايز تشوفها.", fontSize = 11.sp, color = MUTED)
+        }
+        Spacer(Modifier.width(8.dp))
+        SoftBtn("اعرضها", GOK, Color.White, Modifier.width(88.dp)) { onReveal() }
+    }
+}
+
+@Composable
+fun HomeTab(
     list: List<Tx>, income: Double, expense: Double, devs: List<Api.Dev>, filter: String, setFilter: (String) -> Unit,
-    onOpen: (Tx) -> Unit, onAll: () -> Unit, onType: (String) -> Unit, onLogout: () -> Unit, local: Boolean, upd: Api.Upd?, info: String, onUpdate: (Api.Upd) -> Unit
+    onOpen: (Tx) -> Unit, onAll: () -> Unit, onType: (String) -> Unit, onLogout: () -> Unit, local: Boolean, upd: Api.Upd?, info: String, onUpdate: (Api.Upd) -> Unit,
+    hiddenOld: Int = 0, onRevealOld: () -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize()) {
         HeroHeader("B Cash") {
@@ -577,6 +599,7 @@ private fun HomeTab(
                         "أهداف ورؤى" to hs { Section("أهداف ورؤى", "الأهداف هي مبالغ بتوفرها، والرؤى ملاحظات بتتحسب من عملياتك على جهازك بس.", startOpen = false) { GoalsCard(); InsightsCard(noInternal(list)) } },
                     )
                     Layout.ordered("home", listOf("تنبيهات", "الأرصدة", "الميزانية", "أهداف ورؤى")).forEach { homeSecs[it]?.invoke() }
+                    if (hiddenOld > 0) OldRowsHint(hiddenOld, onRevealOld)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("آخر العمليات", fontWeight = FontWeight.Bold, color = INK, fontSize = 15.sp); Spacer(Modifier.width(8.dp))
                         InfoDot("آخر العمليات", "آخر ١٥ عملية اتقرت من الرسائل. اضغط على أي عملية تفتح تفاصيلها وتعدل تصنيفها.")

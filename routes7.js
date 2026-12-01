@@ -83,7 +83,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true, active: brief(a) });
   }));
 
-  // ----- typed flags: only these two keys, validated -----
+  // ----- typed flags: only these four keys, validated -----
   const MIN_FEED = 15, MAX_FEED = 300;
   const asOn = v => ['1', 'true', 'on', 'yes'].includes(String(v ?? '').trim().toLowerCase());
   const readFlags = async () => {
@@ -104,6 +104,7 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
   }));
   app.put('/api/v1/admin/app-flags', apiLimiter, auth, adminOnly, withDb(async (req, res) => {
     const b = req.body || {};
+    const before = await readFlags();
     const known = ['parser_rules_enabled', 'feed_interval_sec', 'old_tx_allowed', 'parser_party_names'];
     if (Object.keys(b).some(k => !known.includes(k))) return res.status(400).json({ error: 'مفتاح مش مدعوم' });
     if (b.parser_rules_enabled !== undefined && typeof b.parser_rules_enabled !== 'boolean') return res.status(400).json({ error: 'القيمة لازم تشغيل أو إيقاف' });
@@ -115,6 +116,11 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     if (b.feed_interval_sec !== undefined) await up('feed_interval_sec', String(b.feed_interval_sec));
     if (b.old_tx_allowed !== undefined) await up('old_tx_allowed', b.old_tx_allowed ? 'true' : 'false');
     if (b.parser_party_names !== undefined) await up('parser_party_names', b.parser_party_names ? 'true' : 'false');
-    res.json({ ok: true, ...(await readFlags()) });
+    const after = await readFlags();
+    // اللي بيتغيّر بس، بالقيمة قبل وبعد، عشان سجل الأدمن يوضّح مين فتح إيه وإمتى
+    const changed = {};
+    Object.keys(b).forEach(k => { changed[k] = { before: before[k], after: after[k] }; });
+    req._auditMeta = JSON.stringify(changed).slice(0, 400);
+    res.json({ ok: true, ...after });
   }));
 };

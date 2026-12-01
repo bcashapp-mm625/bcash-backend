@@ -176,6 +176,9 @@ sql = sql.replace(/create unique index if not exists users_email_lower_idx[^;]+;
 
   r = await j('GET', '/api/v1/admin/audit?limit=50', null, A);
   const paths = (r.body.items || r.body.rows || []).map(x => x.method + ' ' + x.path);
+  const flagRows = (r.body.items || r.body.rows || []).filter(x => x.method === 'PUT' && x.path === '/api/v1/admin/app-flags');
+  const withBeforeAfter = flagRows.map(x => String(x.meta || '')).filter(m => m.includes('old_tx_allowed') && m.includes('parser_party_names') && m.includes('"before"') && m.includes('"after"'));
+  check('flag saves are audited with before/after for both new keys', withBeforeAfter.length > 0, flagRows.slice(0, 2).map(x => x.meta));
   check('activation, reject, rollback and flag saves are in the admin audit log', ['POST /api/v1/admin/rules-review/activate', 'POST /api/v1/admin/rules-review/reject', 'POST /api/v1/admin/rules-review/rollback', 'PUT /api/v1/admin/app-flags'].every(p => paths.includes(p)), paths.slice(0, 12));
 
   console.log(out.map(o => o.join(' | ')).join('\n'));
