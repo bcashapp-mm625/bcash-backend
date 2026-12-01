@@ -18,7 +18,8 @@ object Receipts {
     /** بيصغّر لأقصى 1280px ويحفظ JPEG. بيرجع false لو الملف مش صورة صالحة وبلا ما يكسر الموجود. */
     fun save(c: Context, t: Tx, open: () -> InputStream?): Boolean {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return false
+        val stream = open() ?: return false
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
         var s = 1; while (maxOf(bounds.outWidth, bounds.outHeight) / (s * 2) >= MAX) s *= 2
         val bmp = open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) } ?: return false
