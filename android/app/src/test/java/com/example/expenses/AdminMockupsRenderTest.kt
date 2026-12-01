@@ -73,7 +73,9 @@ class AdminMockupsRenderTest {
                         Text(r.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ink)
                         Text(if (r.type == "IN") "دخل" else "صرف", fontSize = 11.sp, color = mint, fontWeight = FontWeight.SemiBold)
                     }
-                    Text(r.rx, fontSize = 11.sp, color = muted)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(r.rx, fontSize = 11.sp, color = muted, textAlign = androidx.compose.ui.text.style.TextAlign.Left)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("مبلغ: مجموعة ${r.amount}", fontSize = 11.sp, color = muted)
                         Text(if (r.party > 0) "الطرف: مجموعة ${r.party}" else "الطرف: —", fontSize = 11.sp, color = muted)
@@ -128,21 +130,21 @@ class AdminMockupsRenderTest {
         }
     }
 
-    private fun relayout() {
+    private fun relayout(height: Int = 1800) {
         rule.waitForIdle()
         val v = rule.activity.window.decorView
         v.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(1800, android.view.View.MeasureSpec.EXACTLY)
+            android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
         )
-        v.layout(0, 0, 1080, 1800)
+        v.layout(0, 0, 1080, height)
         rule.waitForIdle()
     }
 
-    private fun shot(name: String) {
-        relayout()
+    private fun shot(name: String, height: Int = 1800) {
+        relayout(height)
         val v = rule.activity.window.decorView
-        val bmp = Bitmap.createBitmap(1080, 1800, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(bmp).also { it.drawColor(android.graphics.Color.WHITE); v.draw(it) }
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -156,7 +158,7 @@ class AdminMockupsRenderTest {
     @Test fun renderRulesActivationMockup() {
         show { RulesActivationMockup() }
         rule.waitForIdle()
-        shot("m1-rules-activation")
+        shot("m1-rules-activation", 2400)
     }
 
     @Test fun renderFlagsMockup() {
