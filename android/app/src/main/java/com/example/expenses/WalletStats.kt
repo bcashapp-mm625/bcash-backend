@@ -57,6 +57,19 @@ object WalletStats {
     /** الرصيد التقديري: آخر رصيد معروف + حركة العمليات اللي جت بعده ومفيهاش رصيد خاص بيها */
     fun estimate(lastBalance: Double, balTs: Long, list: List<Tx>): Double =
         lastBalance + list.filter { it.date > balTs + 1000 && Parser.rawBalance(it.body) == null }.sumOf { if (it.type == "IN") it.amount else -it.amount }
+
+    /**
+     * أرصدة الصفحة الرئيسية: لكل محفظة عندها رصيد مسجل، الرقم = آخر رصيد رسمي + الحركات اللي بعده.
+     * بيرجع (الرقم, وقت آخر رصيد رسمي, هل الرقم تقديري). الحركة اللي جاية في رسالة فيها رصيد
+     * مش بتتحسب مرتين: رسالة زي دي بتثبت الرصيد الرسمي بنفسها.
+     */
+    fun homeEstimates(balances: Map<String, Pair<Double, Long>>, txs: List<Tx>): Map<String, Triple<Double, Long, Boolean>> {
+        val byWallet = txs.groupBy { Wallets.detect(it.sender, it.body) }
+        return balances.mapValues { (w, b) ->
+            val est = estimate(b.first, b.second, byWallet[w] ?: emptyList())
+            Triple(est, b.second, Math.abs(est - b.first) > 0.005)
+        }
+    }
 }
 
 object WalletBudget {
