@@ -105,9 +105,10 @@ fun DiagCard() {
 @Composable
 fun ImportClosedCard(st: ImportState.Done, closed: List<String>, onDismiss: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFE3F6EF)).padding(14.dp)) {
-        Text("✔ فرق الرصيد اتقفل", fontWeight = FontWeight.Bold, color = Color(0xFF0B6B4B))
+        Text(if (st.newCount > 0) "✔ فرق الرصيد اتقفل" else "الاستيراد خلص", fontWeight = FontWeight.Bold, color = Color(0xFF0B6B4B))
         if (closed.isNotEmpty()) Text("المحفظة: " + closed.joinToString("، "), fontSize = 11.sp, color = Color(0xFF0B6B4B))
         Text(ImportRun.label(st), fontSize = 11.sp, color = Color(0xFF0B6B4B))
+        if (st.newCount == 0) Text("مفيش رسائل جديدة اتضافت، فالفرق اختفى لسبب تاني مش من الاستيراد.", fontSize = 11.sp, color = Color(0xFF0B6B4B))
         TextButton(onClick = onDismiss) { Text("تمام") }
     }
 }
