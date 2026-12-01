@@ -40,11 +40,19 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     }
     return null;
   };
+  app.locals.validRules = validRules;
   const readRules = async () => {
     const q = await pool.query("select v from admin_settings where k='parser_rules'");
     try { return q.rowCount ? JSON.parse(q.rows[0].v) : []; } catch (e) { return []; }
   };
-  app.get('/api/v1/parser-rules', apiLimiter, auth, wrap(async (req, res) => { res.json({ rules: await readRules() }); }));
+  // After the first reviewed activation (routes7), phones only receive the activated set.
+  // Until then the saved set is served exactly as before, so deploying this changes nothing for existing installs.
+  const readServedRules = async () => {
+    const a = await pool.query("select v from admin_settings where k='parser_rules_active'");
+    if (a.rowCount) { try { const o = JSON.parse(a.rows[0].v); if (o && Array.isArray(o.rules)) return o.rules; } catch (e) { return []; } }
+    return readRules();
+  };
+  app.get('/api/v1/parser-rules', apiLimiter, auth, wrap(async (req, res) => { res.json({ rules: await readServedRules() }); }));
   app.get('/api/v1/admin/parser-rules', apiLimiter, auth, adminOnly, wrap(async (req, res) => { res.json({ rules: await readRules() }); }));
   app.post('/api/v1/admin/parser-rules', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
     const rules = (req.body || {}).rules;
