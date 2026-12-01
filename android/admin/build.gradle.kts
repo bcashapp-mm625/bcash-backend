@@ -32,8 +32,8 @@ android {
         applicationId = "com.bcash.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 133
-        versionName = "1.91.0"
+        versionCode = 134
+        versionName = "1.92.0"
         buildConfigField("String", "API_BASE_URL", "\"https://bcash-backend.vercel.app\"")
     }
     buildFeatures { compose = true; buildConfig = true }
