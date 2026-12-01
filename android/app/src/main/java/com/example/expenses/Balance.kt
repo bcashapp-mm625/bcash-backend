@@ -32,6 +32,12 @@ fun BalanceCard(local: Boolean) {
     var txt by remember { mutableStateOf("") }
     val addedB = Wallets.added(ctx)
     val bal = remember(tick, addedB) { Wallets.load(ctx).filterKeys { it in addedB } }
+    var txs by remember { mutableStateOf<List<Tx>>(emptyList()) }
+    LaunchedEffect(tick, addedB) {
+        txs = withContext(Dispatchers.IO) { runCatching { AppDb.get(ctx).dao().snapshot() }.getOrDefault(emptyList()) }
+    }
+    // الرصيد بيتحرك مع كل حركة: آخر رصيد رسمي + الحركات اللي بعده
+    val est = remember(tick, addedB, txs) { WalletStats.homeEstimates(Wallets.load(ctx), txs) }
     // يتحدث لما توصل رسالة جديدة
     DisposableEffect(Unit) {
         val rc = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { tick++ } }
@@ -43,21 +49,23 @@ fun BalanceCard(local: Boolean) {
     val fmt = remember { SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.card).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("أرصدة المحافظ", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); InfoDot("أرصدة المحافظ", "كل رصيد هو آخر رصيد جاي في رسالة من المحفظة دي. بتظهر بس المحافظ اللي أضفتها. لو الرصيد قديم، استورد الرسائل تاني.")
+            Text("أرصدة المحافظ", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); InfoDot("أرصدة المحافظ", "الرقم = آخر رصيد رسمي وصل من رسالة أو من تحديث الرصيد، وبعده كل حركة من المحفظة دي بتتخصم أو تتضاف عليه. لو مكتوب «تقديري» يبقى الرقم محسوب من الحركات، وأول ما توصل رسالة فيها رصيد حقيقي بيرجع يتثبت عليه. بتظهر بس المحافظ اللي أضفتها.")
             TextButton(onClick = { pick = true }) { Text("تحديث الرصيد") }
         }
         if (bal.isEmpty()) Text("لسه مفيش رصيد. اضغط تحديث الرصيد واطلب الكود، ولما توصلك رسالة الرصيد هتتسجل لوحدها.", fontSize = 11.sp, color = Color.Gray)
-        if (bal.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        if (bal.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("الإجمالي", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, bal.values.sumOf { it.first })), fontWeight = FontWeight.ExtraBold)
+            if (bal.keys.any { est[it]?.third == true }) Text("تقديري", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(end = 6.dp))
+            Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, bal.keys.sumOf { est[it]?.first ?: bal[it]?.first ?: 0.0 })), fontWeight = FontWeight.ExtraBold)
         }
         bal.entries.sortedBy { it.key }.forEach { (w, v) ->
+            val e = est[w] ?: Triple(v.first, v.second, false)
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(w, fontWeight = FontWeight.SemiBold)
-                    Text("آخر تحديث " + fmt.format(Date(v.second)), fontSize = 10.sp, color = Color.Gray)
+                    Text((if (e.third) "تقديري · آخر رصيد " else "آخر تحديث ") + fmt.format(Date(e.second)), fontSize = 10.sp, color = Color.Gray)
                 }
-                Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, v.first)), fontWeight = FontWeight.ExtraBold, color = Color(0xFF0E9A6B))
+                Text(AppLock.mask(AppLock.hide.value, "%,.2f ج.م".format(Locale.US, e.first)), fontWeight = FontWeight.ExtraBold, color = Color(0xFF0E9A6B))
             }
         }
     }

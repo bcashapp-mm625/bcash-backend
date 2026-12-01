@@ -542,7 +542,7 @@ private fun HomeTab(
                     CustomizeButton(listOf("تنبيهات", "الأرصدة", "الميزانية", "أهداف ورؤى"), "home")
                     val homeSecs: Map<String, @Composable () -> Unit> = mapOf(
                         "تنبيهات" to hs { Section("تنبيهات", "هنا الحاجات اللي محتاجة نظرك: عمليات محتاجة مراجعة، فروق في الأرصدة، وملخص النهارده. بتظهر بس لما يكون فيه حاجة.") { InternalNote(list); ReviewCard(); DupReviewCard(); ReconcileCard(list); SmartTodayCard(list); BillsCalendarCard() } },
-                        "الأرصدة" to hs { Section("الأرصدة", "الرصيد بيتاخد من آخر رسالة رصيد جاية من كل محفظة أضفتها. المحافظ اللي ماضفتهاش مش بتتحسب.") { BalanceCard(local) } },
+                        "الأرصدة" to hs { Section("الأرصدة", "الرصيد = آخر رصيد رسمي جاي في رسالة من كل محفظة ضفتها، وبيتحرك مع كل حركة بعد كده (تقديري لحد ما توصل رسالة فيها رصيد حقيقي). المحافظ اللي ماضفتهاش مش بتتحسب.") { BalanceCard(local) } },
                         "الميزانية" to hs { Section("الميزانية", "الميزانية بتقارن اللي صرفته الشهر ده بالحد اللي حطيته. الأرقام من عمليات الصرف بس، والتحويلات بين محافظك مش بتتحسب.") { BudgetCard(noInternal(list)); WeeklyBudgetCard(noInternal(list)); CategoryBudgetCard(noInternal(list)) } },
                         "أهداف ورؤى" to hs { Section("أهداف ورؤى", "الأهداف هي مبالغ بتوفرها، والرؤى ملاحظات بتتحسب من عملياتك على جهازك بس.", startOpen = false) { GoalsCard(); InsightsCard(noInternal(list)) } },
                     )
