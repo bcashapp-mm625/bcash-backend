@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-data class Gap(val wallet: String, val date: Long, val expected: Double, val actual: Double, val account: String = "") { val diff get() = actual - expected }
+data class Gap(val wallet: String, val date: Long, val expected: Double, val actual: Double, val account: String = "", val since: Long = 0L) { val diff get() = actual - expected }
 
 /** مطابقة الرصيد: لكل محفظة، بنقارن الرصيد في رسالة العملية بالرصيد السابق ± المبلغ ± الرسوم. لو فيه فرق ممكن رسالة فاتتك. */
 object Reconcile {
@@ -32,23 +32,39 @@ object Reconcile {
     }
     /** تلميح بسيط من إشارة الفرق: الرصيد الفعلي أقل من المتوقع = غالبا صرف فاتك، وأكتر = غالبا دخل فاتك. */
     fun hint(g: Gap): String = if (g.diff < 0) "غالبا فاتك صرف حوالي %,.2f".format(Locale.US, -g.diff) else "غالبا فاتك دخل حوالي %,.2f".format(Locale.US, g.diff)
+    /** عدد الرسائل اللي في "محتاج مراجعة" من نفس المحفظة (ونفس الحساب لو معروف) جوه فترة الفرق: سبب محتمل، مش تأكيد. */
+    fun pendingReview(g: Gap, items: List<ReviewItem>): Int = items.count {
+        it.date > g.since && it.date <= g.date && Wallets.detect(it.sender, it.body) == g.wallet &&
+            (g.account.isEmpty() || account(it.body).let { a -> a.isEmpty() || a == g.account })
+    }
     fun gaps(txs: List<Tx>, tol: Double = 0.51): List<Gap> {
         val out = ArrayList<Gap>()
         txs.filter { !it.body.startsWith("[يدوي]") }.groupBy { Wallets.detect(it.sender, it.body) to account(it.body) }.forEach { (key, l) ->
             val (w, acct) = key
             var prev: Double? = null
+            var prevDate = 0L
             l.sortedWith(compareBy({ it.date }, { it.id })).forEach { t ->
                 val b = Parser.rawBalance(t.body) ?: return@forEach
                 val p = prev
                 if (p != null) {
                     val exp = if (t.type == "IN") p + t.amount else p - t.amount - fee(t.body)
-                    if (Math.abs(exp - b) > tol) out.add(Gap(w, t.date, exp, b, acct))
+                    if (Math.abs(exp - b) > tol) out.add(Gap(w, t.date, exp, b, acct, prevDate))
                 }
                 prev = b
+                prevDate = t.date
             }
         }
         return out.sortedByDescending { it.date }
     }
+}
+
+/** إخفاء فرق معين على الموبايل ده بس. المفتاح: المحفظة + الحساب + الرصيد اللي في الرسالة، فلو الأرقام اتغيرت بيرجع يظهر. مبيمسحش أي بيانات. */
+object GapDismiss {
+    fun key(g: Gap) = g.wallet + "|" + g.account + "|" + "%.2f".format(Locale.US, g.actual)
+    private fun sp(c: android.content.Context) = c.getSharedPreferences("bcash", android.content.Context.MODE_PRIVATE)
+    fun all(c: android.content.Context): Set<String> = sp(c).getStringSet("gap_dismissed", emptySet())!!.toSet()
+    @Synchronized fun dismiss(c: android.content.Context, g: Gap) { sp(c).edit().putStringSet("gap_dismissed", (all(c) + key(g)).toList().takeLast(200).toSet()).apply() }
+    fun visible(gs: List<Gap>, dismissed: Set<String>): List<Gap> = gs.filter { key(it) !in dismissed }
 }
 
 object Diag {
@@ -69,7 +85,9 @@ object Diag {
 @Composable
 fun ReconcileCard(list: List<Tx>) {
     val added = Wallets.added(androidx.compose.ui.platform.LocalContext.current)
-    val g = remember(list.size, added) { Reconcile.gaps(list).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet to it.account } }
+    val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    var dtick by remember { mutableStateOf(0) }
+    val g = remember(list.size, added, dtick) { GapDismiss.visible(Reconcile.gaps(list), GapDismiss.all(ctx0)).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet to it.account } }
     val st = ImportRun.state.value
     if (g.isEmpty()) {
         if (st is ImportState.Done && ImportRun.gapWalletsBefore.isNotEmpty()) {
@@ -81,9 +99,11 @@ fun ReconcileCard(list: List<Tx>) {
     val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
-        g.forEach { Text("${it.wallet}${if (it.account.isNotEmpty()) " (حساب/كارت ****${it.account})" else ""}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ${Reconcile.hint(it)} (تقريبي، الرسوم ممكن تأثر).".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)) }
+        g.forEach { Text("${it.wallet}${if (it.account.isNotEmpty()) " (حساب/كارت ****${it.account})" else ""}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ${Reconcile.hint(it)} (تقريبي، الرسوم ممكن تأثر).".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)); TextButton(onClick = { GapDismiss.dismiss(ctx0, it); dtick++ }) { Text("تجاهل الفرق ده", fontSize = 11.sp) } }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val rv = remember(g) { ReviewStore.load(ctx) }
+        g.forEach { gp -> val n = Reconcile.pendingReview(gp, rv); if (n > 0) Text("${gp.wallet}: فيه $n رسالة في \"محتاج مراجعة\" في نفس الفترة، ممكن تكون هي السبب. راجعها الأول.", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)) }
         ImportGapAction(ImportRun.state.value) {
             ImportRun.gapWalletsBefore = g.map { it.wallet }.toSet()
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {

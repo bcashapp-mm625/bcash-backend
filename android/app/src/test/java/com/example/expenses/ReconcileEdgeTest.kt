@@ -91,4 +91,32 @@ class ReconcileEdgeTest {
         assertEquals("غالبا فاتك صرف حوالي 300.00", Reconcile.hint(Gap("w", 1, 900.0, 600.0)))
         assertEquals("غالبا فاتك دخل حوالي 50.00", Reconcile.hint(Gap("w", 1, 100.0, 150.0)))
     }
+
+    @Test fun pendingReviewCountsOnlySameWalletAndSpan() {
+        val g = Gap(Wallets.detect("CIB", ""), 100L, 900.0, 600.0, "", 50L)
+        val inSpan = ReviewItem("CIB", "synthetic unclear", 80L)
+        assertEquals(1, Reconcile.pendingReview(g, listOf(inSpan)))
+        assertEquals(0, Reconcile.pendingReview(g, listOf(ReviewItem("CIB", "x", 40L), ReviewItem("CIB", "x", 101L), ReviewItem("CIB", "x", 50L))))
+        assertNotEquals(Wallets.detect("CIB", ""), Wallets.detect("BANQUE MISR", ""))
+        assertEquals(0, Reconcile.pendingReview(g, listOf(ReviewItem("BANQUE MISR", "x", 80L))))
+    }
+    @Test fun pendingReviewRespectsAccountDigits() {
+        val g = Gap(Wallets.detect("CIB", ""), 100L, 900.0, 600.0, "1111", 50L)
+        assertEquals(0, Reconcile.pendingReview(g, listOf(ReviewItem("CIB", "card **** 2222 unclear", 80L))))
+        assertEquals(1, Reconcile.pendingReview(g, listOf(ReviewItem("CIB", "card **** 1111 unclear", 80L))))
+        assertEquals(1, Reconcile.pendingReview(g, listOf(ReviewItem("CIB", "unclear no digits", 80L))))
+    }
+    @Test fun gapCarriesPreviousMessageDate() {
+        val l = listOf(t(1, "IN", 1000.0, "1000", 10), t(3, "OUT", 100.0, "600", 30))
+        assertEquals(10L, Reconcile.gaps(l).single().since)
+    }
+
+    @Test fun dismissKeyChangesWhenBalanceChanges() {
+        val a = Gap("w", 1, 900.0, 600.0, "1111")
+        val b = Gap("w", 2, 900.0, 650.0, "1111")
+        assertNotEquals(GapDismiss.key(a), GapDismiss.key(b))
+        assertEquals(GapDismiss.key(a), GapDismiss.key(a.copy(date = 99, expected = 1.0)))
+        assertEquals(listOf(b), GapDismiss.visible(listOf(a, b), setOf(GapDismiss.key(a))))
+        assertEquals(listOf(a, b), GapDismiss.visible(listOf(a, b), emptySet()))
+    }
 }
