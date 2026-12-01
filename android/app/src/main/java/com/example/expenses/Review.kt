@@ -53,7 +53,7 @@ fun ReviewCard() {
             Column(Modifier.padding(top = 8.dp)) {
                 Text(it0.body.take(160), fontSize = 12.sp, color = Th.c(0xFF3D5A54))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    fun put(type: String) { if (amt == null) return; Learn.record(ctx, it0.sender, it0.body, type); scope.launch { withContext(Dispatchers.IO) { AppDb.get(ctx).dao().insert(Tx(amount = amt, type = type, party = "", sender = it0.sender, body = it0.body, date = it0.date, phone = Prefs.phone(ctx))); ReviewStore.remove(ctx, it0) }; tick++ } }
+                    fun put(type: String) { if (amt == null) return; Learn.record(ctx, it0.sender, it0.body, type); scope.launch { withContext(Dispatchers.IO) { AppDb.get(ctx).dao().insert(Tx(amount = amt, type = type, party = "", sender = it0.sender, body = it0.body, date = it0.date, phone = Prefs.phone(ctx))); runCatching { Importer.balance(ctx, it0.sender, it0.body, it0.date) }; ReviewStore.remove(ctx, it0) }; tick++ } }
                     if (amt != null) { TextButton(onClick = { put("IN") }) { Text("دخل %,.2f".format(Locale.US, amt), fontSize = 11.sp) }; TextButton(onClick = { put("OUT") }) { Text("صرف %,.2f".format(Locale.US, amt), fontSize = 11.sp) } }
                     TextButton(onClick = { Learn.record(ctx, it0.sender, it0.body, "IGN"); ReviewStore.remove(ctx, it0); tick++ }) { Text("تجاهل", fontSize = 11.sp, color = Th.c(0xFFE5484D)) }
                 }
