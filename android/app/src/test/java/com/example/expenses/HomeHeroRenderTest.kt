@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -84,7 +85,7 @@ class HomeHeroRenderTest {
     private fun show() {
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDensity provides Density(2.75f, 1f)) {
-                Column(Modifier.width(390.dp).background(Brush.linearGradient(listOf(Color(0xFF0B7A5A), Color(0xFF12B886), Color(0xFF38D9A9))))) {
+                Column(Modifier.width(390.dp).padding(horizontal = 20.dp).background(Brush.linearGradient(listOf(Color(0xFF0B7A5A), Color(0xFF12B886), Color(0xFF38D9A9))))) {
                     HomeHero(0.0, 0.0) {}
                     BalanceCard(local = true)
                 }

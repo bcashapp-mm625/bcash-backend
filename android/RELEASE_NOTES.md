@@ -1,15 +1,18 @@
-B Cash 1.89.0
+B Cash 1.90.0
 
-- Home wallet balances now move with your transactions. Each wallet shows its last official balance plus the movements after it, and the total follows. A real balance message or "تحديث الرصيد" puts it back on the official figure, and the time under each wallet name is the time of the last official balance.
-- Admin app: two new screens. "مراجعة القواعد" shows each staged rule with how many samples it matches, how many conflict, and a safety check, then activates a set only after you confirm you reviewed it, or rejects it, or rolls back to the previous version. "أعلام مدعومة" edits two keys only: parser_rules_enabled and feed_interval_sec (15 to 300 seconds).
-- The feed interval flag now does something. The app fetches admin notifications and the account's other-phone transactions at the interval the admin sets (15 to 300 seconds, default 15). The value is re-read from the server every 10 minutes and cached, so the service keeps its interval with no internet.
+- الرقم الكبير في الرئيسية بقى يساوي مجموع أرصدة المحافظ اللي تحته بالظبط: كل محفظة = آخر رصيد رسمي وصل + الحركات اللي بعده. قبل كده كان بيجمع آخر رصيد رسمي بس، فكان بيفضل ثابت مهما اتحرك الرصيد.
+- الاستبعاد بقى مربوط بمحتوى الرسالة (المرسل + النص + الوقت + المبلغ) مش برقم الصف. إعادة قراءة الرسائل أو حذف الكل مش هتخلّي استبعاد قديم يمسك عملية تانية بالغلط.
+- تنظيف مرة واحدة بعد التحديث: الاستبعادات القديمة اللي كانت متخزنة بأرقام صفوف اتشالت، فالعمليات دي هترجع تتحسب تاني. لو عايز تستبعدها تاني، بتكة واحدة من نفس اللوحة. ده بيحصل مرة واحدة بس ومش هيتكرر.
+- لوحة المستبعد بقت بتعرض العدد، وبتقدر تعرض المزيد (20 كل مرة) لحد آخر صف، وكل صف ليه تراجع.
+- قسم التنبيهات بقى مقفول دايمًا: بيفتح بتكة على العنوان، والاختيار بيتحفظ على الجهاز.
+- العمليات المستبعدة مش بتأثر على أي رقم رصيد في التطبيق.
 
 Still not delivered:
-- Parser rules stay staged and off. Activating a set on the server only changes which rules phones receive; a rule still does not run on a phone until the local gate is opened there, and that gate stays closed by default. The parser_rules_enabled flag does not open it.
-- The "السماح برسائل ما قبل التثبيت" (old_enabled) default is unchanged.
-- Admin classification work does not flow back into the app. Pairing and access work is not in this release.
+- قواعد التحليل لسه متخزنة ومقفولة. تفعيل مجموعة على السيرفر بيغيّر بس اللي الموبايلات بتستلمه، والقاعدة مش بتشتغل على الموبايل لحد ما البوابة المحلية تتفتح، وهي مقفولة افتراضيًا. علم parser_rules_enabled مش بيفتحها.
+- افتراضي "السماح برسائل ما قبل التثبيت" (old_enabled) زي ما هو.
+- تصنيفات الإدارة مش راجعة للتطبيق. شغل الاقتران والصلاحيات مش في النسخة دي.
 
 Limits:
-- The estimated balance is only as good as the parsed transactions. A missed or duplicated transaction shifts it until the next official balance arrives, and it can show a negative number if movements exceed the last balance.
-- None of this was tested on a real phone or against the live server with real data; the checks are unit tests on synthetic data plus renders of the admin screens.
-- Exclusions stay on this phone only. They do not delete the copy on the server.
+- الرصيد بيتحسب من الحركات المقروءة: حركة ضايعة أو مكررة بتزحزحه لحد ما يوصل رصيد رسمي جديد، وممكن يظهر سالب لو الحركات أكتر من آخر رصيد.
+- مفيش تجربة على موبايل حقيقي ولا على السيرفر ببيانات حقيقية. الاختبارات وحدة على بيانات مصنوعة، والرندر على JVM مش موبايل.
+- الاستبعاد محلي على الموبايل ده بس، ومش بيمسح النسخة اللي على السيرفر.
