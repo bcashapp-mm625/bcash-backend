@@ -49,12 +49,18 @@ class DupReviewRenderTest {
         DupReview.tick.value = 0; DupReview.notice.value = null
     }
 
-    private fun shot(name: String) {
+    private fun relayout() {
         rule.waitForIdle()
         val v = rule.activity.window.decorView
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(1800, android.view.View.MeasureSpec.EXACTLY))
+        v.layout(0, 0, 1080, 1800)
+        rule.waitForIdle()
+    }
+
+    private fun shot(name: String) {
+        relayout()
+        val v = rule.activity.window.decorView
         val w = 1080; val h = 1800
-        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
-        v.layout(0, 0, w, h)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(bmp).also { it.drawColor(android.graphics.Color.WHITE); v.draw(it) }
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -101,7 +107,7 @@ class DupReviewRenderTest {
     @Test fun failedWriteIsNotSuccessAndVisible() {
         DupReview.commitOverride = { false }
         try {
-            show(); rule.waitForIdle()
+            show(); relayout()
             rule.onNodeWithText("نفس العملية، استبعد الزيادة").performClick(); rule.waitForIdle()
             assertTrue(DupReview.excluded(ctx).isEmpty())
             assertEquals(2, DupReview.visible(ctx, runBlocking { AppDb.get(ctx).dao().snapshot() }).size)
