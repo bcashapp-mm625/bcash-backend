@@ -22,38 +22,52 @@ import java.util.*
  */
 object DupReview {
     val tick = mutableStateOf(0)
+    private const val VER = 2
     private fun sp(c: Context) = c.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE)
-    /** Corrupt or wrong-typed stored state is ignored (fail open: nothing hidden), never crashes and never touches tx rows. */
-    fun parseIds(raw: Set<String>?): Set<Long> = raw.orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-    fun excluded(c: Context): Set<Long> = runCatching { parseIds(sp(c).getStringSet("x", emptySet())) }.getOrDefault(emptySet())
-    private fun keptKeys(c: Context): Set<String> = runCatching { sp(c).getStringSet("k", emptySet())!!.toSet() }.getOrDefault(emptySet())
-    fun key(a: Tx, b: Tx) = minOf(a.id, b.id).toString() + "-" + maxOf(a.id, b.id)
+
+    /**
+     * تنظيف مرة واحدة عند الترقية: الاستبعادات القديمة كانت مخزنة بأرقام صفوف، والأرقام دي بتتغير
+     * لما الرسائل تتعاد قراءتها أو الجدول يتمسح ويترجع. مش بنحاول نترجمها، بنمسحها، لأن استبعاد
+     * صف غلط أخطر من إن صف كان مستبعد يرجع يبان (الرجوع بتكة واحدة).
+     */
+    private fun migrate(c: Context) {
+        val p = sp(c)
+        if (runCatching { p.getInt("v", 1) }.getOrDefault(1) >= VER) return
+        runCatching { p.edit().remove("x").remove("k").putInt("v", VER).commit() }
+    }
+
+    /** مفتاح المحتوى: نفس المرسل والنص والوقت والمبلغ = نفس الرسالة، مهما كان رقم الصف. */
+    fun keyOf(t: Tx): String = t.sender + "\u0001" + t.body + "\u0001" + t.date + "\u0001" + t.amount
+    fun pairKey(a: Tx, b: Tx): String { val x = keyOf(a); val y = keyOf(b); return if (x <= y) x + "\u0002" + y else y + "\u0002" + x }
+
+    fun excluded(c: Context): Set<String> { migrate(c); return runCatching { sp(c).getStringSet("x", emptySet())!!.toSet() }.getOrDefault(emptySet()) }
+    private fun keptKeys(c: Context): Set<String> { migrate(c); return runCatching { sp(c).getStringSet("k", emptySet())!!.toSet() }.getOrDefault(emptySet()) }
 
     /** Visible status when a write failed or stored state is corrupt, so hidden rows never silently return to totals. */
     val notice = mutableStateOf<String?>(null)
     /** Test hook to force a failed preferences write. */
     @Volatile var commitOverride: ((android.content.SharedPreferences.Editor) -> Boolean)? = null
-    private fun write(c: Context, ids: Set<Long>): Boolean {
-        val ok = runCatching { val ed = sp(c).edit().putStringSet("x", ids.map { it.toString() }.toSet()); commitOverride?.invoke(ed) ?: ed.commit() }.getOrDefault(false)
+    private fun write(c: Context, keys: Set<String>): Boolean {
+        val ok = runCatching { val ed = sp(c).edit().putStringSet("x", HashSet(keys)); commitOverride?.invoke(ed) ?: ed.commit() }.getOrDefault(false)
         notice.value = if (ok) null else "مقدرناش نحفظ قرارك. العملية لسه محسوبة زي ما كانت، جرّب تاني."
         if (ok) tick.value++
         return ok
     }
-    @Synchronized fun exclude(c: Context, id: Long): Boolean = write(c, excluded(c) + id)
-    @Synchronized fun restore(c: Context, id: Long): Boolean = write(c, excluded(c) - id)
-    /** Number of stored exclusion entries that could not be read (ignored, never deleted). */
-    fun corruptCount(c: Context): Int = runCatching { sp(c).getStringSet("x", emptySet()).orEmpty().count { it.toLongOrNull() == null } }.getOrDefault(1)
-    @Synchronized fun keepBoth(c: Context, a: Tx, b: Tx) { sp(c).edit().putStringSet("k", HashSet(keptKeys(c)) + key(a, b)).apply() }
+    @Synchronized fun exclude(c: Context, t: Tx): Boolean = write(c, excluded(c) + keyOf(t))
+    @Synchronized fun restore(c: Context, t: Tx): Boolean = write(c, excluded(c) - keyOf(t))
+    /** عدد الأجزاء المخزنة اللي مش شكلها مفتاح محتوى (بقايا قديمة أو تالفة) — بتتجاهل ومش بتتمسح. */
+    fun corruptCount(c: Context): Int = runCatching { sp(c).getStringSet("x", emptySet()).orEmpty().count { !it.contains("\u0001") } }.getOrDefault(1)
+    @Synchronized fun keepBoth(c: Context, a: Tx, b: Tx) { migrate(c); sp(c).edit().putStringSet("k", HashSet(keptKeys(c)) + pairKey(a, b)).apply() }
 
     /** Rows that count in totals: everything except rows the user explicitly excluded. */
-    fun visible(c: Context, list: List<Tx>): List<Tx> { val x = excluded(c); return if (x.isEmpty()) list else list.filter { it.id !in x } }
-    fun visibleOf(list: List<Tx>, x: Set<Long>): List<Tx> = if (x.isEmpty()) list else list.filter { it.id !in x }
+    fun visible(c: Context, list: List<Tx>): List<Tx> { val x = excluded(c); return visibleOf(list, x) }
+    fun visibleOf(list: List<Tx>, x: Set<String>): List<Tx> = if (x.isEmpty()) list else list.filter { keyOf(it) !in x }
 
     /** Pairs still waiting for the user: not decided, and neither side already excluded. */
     fun pending(c: Context, list: List<Tx>): List<Pair<Tx, Tx>> = pendingOf(list, excluded(c), keptKeys(c))
-    fun pendingOf(list: List<Tx>, x: Set<Long>, kept: Set<String>): List<Pair<Tx, Tx>> =
-        Dedup.possiblePairs(list).filter { (a, b) -> a.id !in x && b.id !in x && key(a, b) !in kept }
-    fun excludedRows(c: Context, list: List<Tx>): List<Tx> { val x = excluded(c); return list.filter { it.id in x } }
+    fun pendingOf(list: List<Tx>, x: Set<String>, kept: Set<String>): List<Pair<Tx, Tx>> =
+        Dedup.possiblePairs(list).filter { (a, b) -> keyOf(a) !in x && keyOf(b) !in x && pairKey(a, b) !in kept }
+    fun excludedRows(c: Context, list: List<Tx>): List<Tx> { val x = excluded(c); return list.filter { keyOf(it) in x } }
 }
 
 /** Last successful sync and how many local rows were added after it. Honest: rows are pushed whole, so this is a local counter. */
@@ -107,19 +121,21 @@ fun DupReviewCardContent(raw: List<Tx>) {
             }
             Text("لو نفس العملية، هنستبعد النسخة التانية من الحساب (${if (b.type == "IN") "الدخل" else "الصرف"} هيقل %,.2f ج). الأصل يفضل محفوظ وتقدر تتراجع.".format(Locale.US, b.amount), fontSize = 11.sp, color = Color(0xFF667085), modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { val later = if (a.date <= b.date) b else a; DupReview.exclude(ctx, later.id); tick++ }, modifier = Modifier.weight(1f)) { Text("نفس العملية، استبعد الزيادة", fontSize = 11.sp) }
+                Button(onClick = { val later = if (a.date <= b.date) b else a; DupReview.exclude(ctx, later); tick++ }, modifier = Modifier.weight(1f)) { Text("نفس العملية، استبعد الزيادة", fontSize = 11.sp) }
                 OutlinedButton(onClick = { DupReview.keepBoth(ctx, a, b); tick++; onChanged() }, modifier = Modifier.weight(1f)) { Text("عمليتين مختلفتين، سيبهم", fontSize = 11.sp) }
             }
             Text("مش متأكد؟ سيبها من غير قرار، هتفضل ظاهرة هنا.", fontSize = 10.sp, color = Color(0xFF889), modifier = Modifier.padding(top = 4.dp))
         }
         if (done.isNotEmpty()) {
+            var shown by remember(done.size) { mutableStateOf(10) }
             Text("اللي استبعدته قبل كده (${done.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
-            done.take(10).forEach { t ->
+            done.take(shown).forEach { t ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text((if (t.type == "IN") "دخل " else "صرف ") + "%,.2f ج • ".format(Locale.US, t.amount) + fmt.format(Date(t.date)), fontSize = 11.sp)
-                    TextButton(onClick = { DupReview.restore(ctx, t.id); tick++; onChanged() }) { Text("تراجع", fontSize = 11.sp) }
+                    TextButton(onClick = { DupReview.restore(ctx, t); tick++; onChanged() }) { Text("تراجع", fontSize = 11.sp) }
                 }
             }
+            if (done.size > shown) TextButton(onClick = { shown += 20 }) { Text("اعرض ${minOf(20, done.size - shown)} كمان من ${done.size}", fontSize = 11.sp) }
         }
     }
 }

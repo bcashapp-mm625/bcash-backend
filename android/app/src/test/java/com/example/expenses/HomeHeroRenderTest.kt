@@ -120,7 +120,7 @@ class HomeHeroRenderTest {
         val dao = AppDb.get(ctx).dao()
         val rows = runBlocking { dao.snapshot() }
         val big = rows.first { it.amount == 50_000.0 }
-        DupReview.exclude(ctx, big.id)
+        DupReview.exclude(ctx, big)
         show()
         awaitText(fmt(142_602.64) + " ج.م")
         // بعد استبعاد حركة الـ 50,000: 140,000 + 2,602.64 = 142,602.64

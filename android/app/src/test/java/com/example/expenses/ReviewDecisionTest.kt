@@ -89,7 +89,7 @@ class ReviewDecisionTest {
         val a = Tx(id = 1, amount = 250.0, type = "OUT", party = "p", sender = "S", body = "b", date = System.currentTimeMillis() - 60_000L)
         val b = a.copy(id = 2, date = a.date + 120_000L)
         val withBoth = B1.insights(listOf(a, b)).joinToString("|") { it.title + ":" + it.text }
-        val visible = DupReview.visibleOf(listOf(a, b), setOf(2L))
+        val visible = DupReview.visibleOf(listOf(a, b), setOf(DupReview.keyOf(b)))
         val afterExclude = B1.insights(visible).joinToString("|") { it.title + ":" + it.text }
         val single = B1.insights(listOf(a)).joinToString("|") { it.title + ":" + it.text }
         assertNotEquals(withBoth, afterExclude)      // the excluded row really changed the calculation

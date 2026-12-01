@@ -72,14 +72,14 @@ object WalletStats {
     }
 
     /** نفس الحساب، بس الصفوف اللي المستخدم استبعدها (استبعاد محلي قابل للتراجع) مش بتتحسب. */
-    fun homeEstimates(balances: Map<String, Pair<Double, Long>>, txs: List<Tx>, excluded: Set<Long>): Map<String, Triple<Double, Long, Boolean>> =
+    fun homeEstimates(balances: Map<String, Pair<Double, Long>>, txs: List<Tx>, excluded: Set<String>): Map<String, Triple<Double, Long, Boolean>> =
         homeEstimates(balances, DupReview.visibleOf(txs, excluded))
 
     /**
      * الرقم الكبير في الرئيسية = مجموع أرقام المحافظ اللي بتظهر تحت بالظبط.
      * مفيش حساب تاني للرقم ده عشان ما يحصلش تعارض بينه وبين الكروت.
      */
-    fun homeTotal(balances: Map<String, Pair<Double, Long>>, txs: List<Tx>, excluded: Set<Long> = emptySet()): Double =
+    fun homeTotal(balances: Map<String, Pair<Double, Long>>, txs: List<Tx>, excluded: Set<String> = emptySet()): Double =
         homeEstimates(balances, txs, excluded).values.sumOf { it.first }
 }
 

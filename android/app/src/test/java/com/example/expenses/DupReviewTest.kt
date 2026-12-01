@@ -15,13 +15,13 @@ class DupReviewTest {
     }
     @Test fun excludeHidesOnlyThatRowAndRestoreBringsItBack() {
         val l = listOf(tx(1, 0), tx(2, 60_000L))
-        assertEquals(listOf(1L), DupReview.visibleOf(l, setOf(2L)).map { it.id })
+        assertEquals(listOf(1L), DupReview.visibleOf(l, setOf(DupReview.keyOf(l[1]))).map { it.id })
         assertEquals(2, DupReview.visibleOf(l, emptySet()).size)
-        assertTrue(DupReview.pendingOf(l, setOf(2L), emptySet()).isEmpty())
+        assertTrue(DupReview.pendingOf(l, setOf(DupReview.keyOf(l[1])), emptySet()).isEmpty())
     }
     @Test fun keepBothRemovesFromPendingOnly() {
         val l = listOf(tx(1, 0), tx(2, 60_000L))
-        val k = setOf(DupReview.key(l[0], l[1]))
+        val k = setOf(DupReview.pairKey(l[0], l[1]))
         assertTrue(DupReview.pendingOf(l, emptySet(), k).isEmpty())
         assertEquals(2, DupReview.visibleOf(l, emptySet()).size)
     }
@@ -32,9 +32,12 @@ class DupReviewTest {
 }
 
 class DupReviewSafetyTest {
-    @Test fun corruptStoredIdsAreIgnored() {
-        assertEquals(setOf(5L), DupReview.parseIds(setOf("5", "abc", "", "1.5")))
-        assertTrue(DupReview.parseIds(null).isEmpty())
+    @Test fun keyIsTheMessageContentNotTheRowNumber() {
+        val a = Tx(id = 1, amount = 250.0, type = "OUT", party = "p", sender = "S", body = "b", date = 1000L)
+        val sameContentNewRow = a.copy(id = 99)
+        val movedInTime = a.copy(date = 2000L)
+        assertEquals(DupReview.keyOf(a), DupReview.keyOf(sameContentNewRow))
+        assertNotEquals(DupReview.keyOf(a), DupReview.keyOf(movedInTime))
     }
     @Test fun excludedRowEchoCannotReenterMerge() {
         val a = Tx(id = 1, amount = 250.0, type = "OUT", party = "p", sender = "S", body = "b", date = 0)

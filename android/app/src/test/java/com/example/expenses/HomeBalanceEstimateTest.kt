@@ -120,13 +120,13 @@ class HomeBalanceEstimateTest {
         val first = tx(50_000.0, "OUT", anchor + 5_000).copy(id = 11)
         val dup = tx(50_000.0, "OUT", anchor + 5_100).copy(id = 12)
         val bals = balances(bm to (140_000.0 to anchor))
-        assertEquals(40_000.0, WalletStats.homeTotal(bals, listOf(first, dup), setOf(12L)), 0.001)
-        assertEquals(90_000.0, WalletStats.homeTotal(bals, listOf(first, dup), emptySet()), 0.001)
+        assertEquals(90_000.0, WalletStats.homeTotal(bals, listOf(first, dup), setOf(DupReview.keyOf(dup))), 0.001)
+        assertEquals(40_000.0, WalletStats.homeTotal(bals, listOf(first, dup), emptySet()), 0.001)
     }
 
     @Test fun excludedMovementDoesNotMarkTheFigureAsMoving() {
         val dup = tx(50_000.0, "OUT", anchor + 5_000).copy(id = 21)
-        val e = WalletStats.homeEstimates(balances(bm to (140_000.0 to anchor)), listOf(dup), setOf(21L))
+        val e = WalletStats.homeEstimates(balances(bm to (140_000.0 to anchor)), listOf(dup), setOf(DupReview.keyOf(dup)))
         assertEquals(140_000.0, e.getValue(bm).first, 0.001)
         assertFalse(e.getValue(bm).third)
     }

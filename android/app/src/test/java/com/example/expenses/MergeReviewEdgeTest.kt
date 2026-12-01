@@ -45,33 +45,35 @@ class MergeReviewEdgeTest {
 
     @Test fun pairKeyIsOrderIndependent() {
         val a = tx(3, 0); val b = tx(9, M)
-        assertEquals(DupReview.key(a, b), DupReview.key(b, a))
-        assertEquals("3-9", DupReview.key(a, b))
+        assertEquals(DupReview.pairKey(a, b), DupReview.pairKey(b, a))
+        assertTrue(DupReview.pairKey(a, b).contains(DupReview.keyOf(a)))
     }
     @Test fun excludedSideRemovesThePairFromPendingAndFromTotals() {
         val l = listOf(tx(1, 0), tx(2, M))
-        assertTrue(DupReview.pendingOf(l, setOf(2L), emptySet()).isEmpty())
-        assertEquals(listOf(1L), DupReview.visibleOf(l, setOf(2L)).map { it.id })
+        assertTrue(DupReview.pendingOf(l, setOf(DupReview.keyOf(l[1])), emptySet()).isEmpty())
+        assertEquals(listOf(1L), DupReview.visibleOf(l, setOf(DupReview.keyOf(l[1]))).map { it.id })
     }
     @Test fun keptPairLeavesPendingButBothRowsStayVisible() {
         val l = listOf(tx(1, 0), tx(2, M))
-        assertTrue(DupReview.pendingOf(l, emptySet(), setOf("1-2")).isEmpty())
+        assertTrue(DupReview.pendingOf(l, emptySet(), setOf(DupReview.pairKey(l[0], l[1]))).isEmpty())
         assertEquals(2, DupReview.visibleOf(l, emptySet()).size)
     }
     @Test fun keepingOnePairDoesNotHideADifferentPair() {
         val l = listOf(tx(1, 0), tx(2, M), tx(3, 2 * M))
-        val p = DupReview.pendingOf(l, emptySet(), setOf("1-2"))
+        val kept = DupReview.pairKey(l[0], l[1])
+        val p = DupReview.pendingOf(l, emptySet(), setOf(kept))
         assertTrue(p.isNotEmpty())
-        assertTrue(p.none { DupReview.key(it.first, it.second) == "1-2" })
+        assertTrue(p.none { DupReview.pairKey(it.first, it.second) == kept })
     }
     @Test fun excludingAnUnknownIdChangesNothing() {
         val l = listOf(tx(1, 0), tx(2, M))
-        assertEquals(2, DupReview.visibleOf(l, setOf(999L)).size)
-        assertEquals(1, DupReview.pendingOf(l, setOf(999L), emptySet()).size)
+        assertEquals(2, DupReview.visibleOf(l, setOf("999")).size)
+        assertEquals(1, DupReview.pendingOf(l, setOf("999"), emptySet()).size)
     }
-    @Test fun corruptStoredEntriesAreIgnoredNotFatal() {
-        assertEquals(setOf(1L, 2L), DupReview.parseIds(setOf("1", "garbage", "2", "", "3.5")))
-        assertTrue(DupReview.parseIds(null).isEmpty())
+    @Test fun contentKeysAreNotRowNumbers() {
+        val a = tx(1, 0)
+        assertTrue(DupReview.keyOf(a).contains("\u0001"))
+        assertNotEquals("1", DupReview.keyOf(a))
     }
     @Test fun identicalTransfersFarApartAreBothCountedAndNeverPending() {
         val l = listOf(tx(1, 0), tx(2, 60 * M))

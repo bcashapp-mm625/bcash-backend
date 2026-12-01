@@ -86,7 +86,7 @@ class DupReviewRenderTest {
         // "reload": state comes back from SharedPreferences, new read
         assertEquals(1, DupReview.excluded(ctx).size)
         // server echo of the excluded row, synthetic API fixture through the real model
-        val excludedRow = raw.first { it.id in DupReview.excluded(ctx) }
+        val excludedRow = raw.first { DupReview.keyOf(it) in DupReview.excluded(ctx) }
         val echo = Api.RTx(seq = 7, phone = "", amount = 250.0, type = "OUT", party = "", sender = "SYNTH", ts = excludedRow.date, cid = Api.cid(excludedRow))
         assertEquals(1, SourceMerge.merge(DupReview.visible(ctx, raw), listOf(echo), raw).size)
         rule.onNodeWithText("تراجع").performClick(); rule.waitForIdle()
@@ -125,7 +125,7 @@ class DupReviewRenderTest {
             .put("ts", "2023-11-14T22:19:20Z").put("cid", Api.cid(ex))))
         val items = Api.parseTxItems(json)
         assertEquals(1, items.size); assertEquals(Api.cid(ex), items[0].cid); assertEquals("OUT", items[0].type)
-        DupReview.exclude(ctx, ex.id)
+        DupReview.exclude(ctx, ex)
         assertEquals(1, SourceMerge.merge(DupReview.visible(ctx, raw), items, raw).size)
     }
 
