@@ -45,12 +45,14 @@ abstract class AppDb : RoomDatabase() {
 }
 
 object Importer {
+    /** Network boundary for pushing a balance; tests replace it so no traffic is sent. */
+    @Volatile var balancePush: (Context, String, Double, Long) -> Unit = { c, w, b, d -> Api.pushBalance(c, w, b, d, false) }
     /** يسجل الرصيد (آخر رسالة بالتاريخ بتكسب). بيرجع true لو الرسالة فيها رصيد */
     fun balance(c: Context, sender: String, body: String, date: Long): Boolean {
         val b = Parser.parseBalance(body) ?: return false
         if (b < 0 || b > 50_000_000) return false
         val w = Wallets.detect(sender, body)
-        if (Wallets.set(c, w, b, date)) runCatching { Api.pushBalance(c, w, b, date, false) }
+        if (Wallets.set(c, w, b, date)) runCatching { balancePush(c, w, b, date) }
         return true
     }
 

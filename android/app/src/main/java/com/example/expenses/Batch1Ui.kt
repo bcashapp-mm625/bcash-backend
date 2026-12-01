@@ -38,7 +38,8 @@ fun b1Num(s: String): Double? = B1.norm(s).replace("٫", ".").replace(",", ".").
 @Composable
 fun MoreToolsCard() {
     val ctx0 = LocalContext.current
-    val all by remember { AppDb.get(ctx0).dao().all() }.collectAsState(initial = emptyList())
+    val rawTools by remember { AppDb.get(ctx0).dao().all() }.collectAsState(initial = emptyList())
+    val all = remember(rawTools, DupReview.tick.value) { DupReview.visible(ctx0, rawTools) }
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Th.card)

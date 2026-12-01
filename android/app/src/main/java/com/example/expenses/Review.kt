@@ -53,11 +53,23 @@ fun ReviewCard() {
             Column(Modifier.padding(top = 8.dp)) {
                 Text(it0.body.take(160), fontSize = 12.sp, color = Th.c(0xFF3D5A54))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    fun put(type: String) { if (amt == null) return; Learn.record(ctx, it0.sender, it0.body, type); scope.launch { withContext(Dispatchers.IO) { AppDb.get(ctx).dao().insert(Tx(amount = amt, type = type, party = "", sender = it0.sender, body = it0.body, date = it0.date, phone = Prefs.phone(ctx))); runCatching { Importer.balance(ctx, it0.sender, it0.body, it0.date) }; ReviewStore.remove(ctx, it0) }; tick++ } }
+                    fun put(type: String) { if (amt == null) return; Learn.record(ctx, it0.sender, it0.body, type); scope.launch { withContext(Dispatchers.IO) { ReviewDecision.decide(ctx, it0, type, amt) }; tick++ } }
                     if (amt != null) { TextButton(onClick = { put("IN") }) { Text("دخل %,.2f".format(Locale.US, amt), fontSize = 11.sp) }; TextButton(onClick = { put("OUT") }) { Text("صرف %,.2f".format(Locale.US, amt), fontSize = 11.sp) } }
                     TextButton(onClick = { Learn.record(ctx, it0.sender, it0.body, "IGN"); ReviewStore.remove(ctx, it0); tick++ }) { Text("تجاهل", fontSize = 11.sp, color = Th.c(0xFFE5484D)) }
                 }
             }
         }
+    }
+}
+
+object ReviewDecision {
+    /** Saves the user's explicit In/Out choice. The message balance is applied only if the row was really saved; the review item is removed only after a successful save. */
+    suspend fun decide(c: Context, item: ReviewItem, type: String, amt: Double): Boolean {
+        val id = try {
+            AppDb.get(c).dao().insert(Tx(amount = amt, type = type, party = "", sender = item.sender, body = item.body, date = item.date, phone = Prefs.phone(c)))
+        } catch (e: Exception) { return false }
+        if (id > 0) runCatching { Importer.balance(c, item.sender, item.body, item.date) }
+        ReviewStore.remove(c, item)
+        return true
     }
 }
