@@ -126,6 +126,7 @@ class HomeHeroRenderTest {
         awaitText(fmt(142_602.64) + " ج.م", 2)
         val endGone = System.currentTimeMillis() + 20_000
         while (count(fmt(90_000.0) + " ج.م") > 0 && System.currentTimeMillis() < endGone) { rule.waitForIdle(); Thread.sleep(50) }
+        File(out, "hero-debug.txt").writeText(rule.onAllNodesWithText(" ج.م", substring = true).fetchSemanticsNodes().joinToString("\n") { n -> n.config.toString() })
         // بعد استبعاد حركة الـ 50,000: 140,000 + 2,602.64 = 142,602.64
         assertEquals("142,602.64 count", 2, count(fmt(142_602.64) + " ج.م"))
         assertEquals("90,000 count", 0, count(fmt(90_000.0) + " ج.م"))
