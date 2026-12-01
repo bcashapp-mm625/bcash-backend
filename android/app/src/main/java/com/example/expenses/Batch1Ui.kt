@@ -51,11 +51,11 @@ fun MoreToolsCard() {
             Text("بحث ذكي، تحليل صرفك، قرض، زكاة، ذهب، ادخار، تصدير", fontSize = 11.sp, color = Th.muted)
         }
     }
-    if (open) MoreToolsDialog(all) { open = false }
+    if (open) MoreToolsDialog(all, rawTools) { open = false }
 }
 
 @Composable
-fun MoreToolsDialog(all: List<Tx>, onClose: () -> Unit) {
+fun MoreToolsDialog(all: List<Tx>, raw: List<Tx> = all, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     val names = listOf("📊 تحليلات", "🧠 أعمق", "🛡 نصب", "🔎 بحث", "🧮 حاسبات", "📌 متابعة", "📤 تصدير")
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -75,7 +75,7 @@ fun MoreToolsDialog(all: List<Tx>, onClose: () -> Unit) {
                     3 -> SearchTab(all)
                     4 -> CalcsTab()
                     5 -> TrackersTab(all)
-                    else -> ExportTab(all)
+                    else -> ExportTab(raw)
                 }
             }
         }

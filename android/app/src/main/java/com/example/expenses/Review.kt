@@ -64,9 +64,12 @@ fun ReviewCard() {
 
 object ReviewDecision {
     /** Saves the user's explicit In/Out choice. The message balance is applied only if the row was really saved; the review item is removed only after a successful save. */
+    /** Test hook to force a failed save. */
+    @Volatile var insertOverride: (suspend (Tx) -> Long)? = null
     suspend fun decide(c: Context, item: ReviewItem, type: String, amt: Double): Boolean {
         val id = try {
-            AppDb.get(c).dao().insert(Tx(amount = amt, type = type, party = "", sender = item.sender, body = item.body, date = item.date, phone = Prefs.phone(c)))
+            val t = Tx(amount = amt, type = type, party = "", sender = item.sender, body = item.body, date = item.date, phone = Prefs.phone(c))
+            insertOverride?.invoke(t) ?: AppDb.get(c).dao().insert(t)
         } catch (e: Exception) { return false }
         if (id > 0) runCatching { Importer.balance(c, item.sender, item.body, item.date) }
         ReviewStore.remove(c, item)

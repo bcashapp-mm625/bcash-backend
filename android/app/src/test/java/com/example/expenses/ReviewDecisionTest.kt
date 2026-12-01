@@ -64,4 +64,35 @@ class ReviewDecisionTest {
         assertEquals(777.0, Wallets.load(ctx)[wallet]?.first ?: -1.0, 0.001)
         assertTrue(ReviewStore.load(ctx).isEmpty())
     }
+
+    @Test fun inDecisionSavesIncomeAndAppliesBalance() {
+        val it0 = item(body, 3_000L)
+        ReviewStore.add(ctx, it0.sender, it0.body, it0.date)
+        assertTrue(runBlocking { ReviewDecision.decide(ctx, it0, "IN", 100.0) })
+        val rows = runBlocking { AppDb.get(ctx).dao().snapshot() }
+        assertEquals(1, rows.size); assertEquals("IN", rows[0].type)
+        assertEquals(300.0, Wallets.load(ctx)[wallet]?.first ?: -1.0, 0.001)
+    }
+    @Test fun failedSaveKeepsReviewItemAndAppliesNoBalance() {
+        val it0 = item(body, 2_000L)
+        ReviewStore.add(ctx, it0.sender, it0.body, it0.date)
+        ReviewDecision.insertOverride = { throw IllegalStateException("forced db failure") }
+        try {
+            assertFalse(runBlocking { ReviewDecision.decide(ctx, it0, "OUT", 100.0) })
+        } finally { ReviewDecision.insertOverride = null }
+        assertEquals(1, ReviewStore.load(ctx).size)
+        assertTrue(Wallets.load(ctx).isEmpty())
+        assertEquals(0, runBlocking { AppDb.get(ctx).dao().count() })
+        assertEquals(0, pushes)
+    }
+    @Test fun excludedRowsDoNotAffectToolsInsights() {
+        val a = Tx(id = 1, amount = 250.0, type = "OUT", party = "p", sender = "S", body = "b", date = System.currentTimeMillis() - 60_000L)
+        val b = a.copy(id = 2, date = a.date + 120_000L)
+        val withBoth = B1.insights(listOf(a, b)).joinToString("|") { it.title + ":" + it.text }
+        val visible = DupReview.visibleOf(listOf(a, b), setOf(2L))
+        val afterExclude = B1.insights(visible).joinToString("|") { it.title + ":" + it.text }
+        val single = B1.insights(listOf(a)).joinToString("|") { it.title + ":" + it.text }
+        assertNotEquals(withBoth, afterExclude)      // the excluded row really changed the calculation
+        assertEquals(single, afterExclude)           // and excluding it equals never having it
+    }
 }
