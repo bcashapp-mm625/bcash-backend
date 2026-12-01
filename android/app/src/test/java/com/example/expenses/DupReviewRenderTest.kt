@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -104,7 +105,8 @@ class DupReviewRenderTest {
             rule.onNodeWithText("نفس العملية، استبعد الزيادة").performClick(); rule.waitForIdle()
             assertTrue(DupReview.excluded(ctx).isEmpty())
             assertEquals(2, DupReview.visible(ctx, runBlocking { AppDb.get(ctx).dao().snapshot() }).size)
-            rule.onNodeWithText("مقدرناش نحفظ قرارك", substring = true).assertExists()
+            val tree = rule.onRoot().printToString()
+            assertTrue("notice=" + DupReview.notice.value + " tree=" + tree, tree.contains("مقدرناش نحفظ قرارك"))
             shot("07-write-failed")
         } finally { DupReview.commitOverride = null }
     }
