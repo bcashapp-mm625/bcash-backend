@@ -119,4 +119,25 @@ class ReconcileEdgeTest {
         assertEquals(listOf(b), GapDismiss.visible(listOf(a, b), setOf(GapDismiss.key(a))))
         assertEquals(listOf(a, b), GapDismiss.visible(listOf(a, b), emptySet()))
     }
+
+    private fun nb(id: Long, type: String, amt: Double, date: Long) =
+        Tx(id = id, amount = amt, type = type, party = "p", sender = "vodafone", body = "synthetic no figure", date = date)
+
+    @Test fun messageWithoutBalanceDoesNotCreateFalseGap() {
+        // الرصيد الحقيقي: 1000 - 100 (من غير رصيد في الرسالة) - 100 = 800
+        val l = listOf(t(1, "IN", 1000.0, "1000", 1), nb(2, "OUT", 100.0, 2), t(3, "OUT", 100.0, "800", 3))
+        assertTrue(Reconcile.gaps(l).isEmpty())
+    }
+    @Test fun realGapAfterABalanceLessMessageIsStillFound() {
+        val l = listOf(t(1, "IN", 1000.0, "1000", 1), nb(2, "OUT", 100.0, 2), t(3, "OUT", 100.0, "800", 3), t(5, "OUT", 100.0, "500", 5))
+        val g = Reconcile.gaps(l).single()
+        assertEquals(700.0, g.expected, 0.001); assertEquals(500.0, g.actual, 0.001)
+    }
+    @Test fun twoWalletsInterleavedWithBalanceLessMessagesStayClean() {
+        val l = listOf(
+            t(1, "IN", 1000.0, "1000", 1), t(2, "IN", 300.0, "300", 2, sender = "orange"),
+            nb(3, "IN", 50.0, 3), t(4, "OUT", 20.0, "300", 4, sender = "orange").copy(body = "synthetic balance 280"),
+            t(5, "OUT", 100.0, "950", 5))
+        assertTrue(Reconcile.gaps(l).isEmpty())
+    }
 }

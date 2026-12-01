@@ -44,7 +44,8 @@ object Reconcile {
             var prev: Double? = null
             var prevDate = 0L
             l.sortedWith(compareBy({ it.date }, { it.id })).forEach { t ->
-                val b = Parser.rawBalance(t.body) ?: return@forEach
+                // رسالة من غير رصيد اتحركت فيها فلوس فعلا: مش هنعرف الرصيد بعدها، فنبدأ السلسلة من أول رصيد جاي بدل ما نطلع فرق وهمي.
+                val b = Parser.rawBalance(t.body) ?: run { prev = null; return@forEach }
                 val p = prev
                 if (p != null) {
                     val exp = if (t.type == "IN") p + t.amount else p - t.amount - fee(t.body)
