@@ -1,5 +1,6 @@
 package com.example.expenses
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +65,13 @@ fun ReconcileCard(list: List<Tx>) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
         g.forEach { Text("${it.wallet}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ممكن رسالة فاتتك.".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)) }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        ImportGapAction(ImportRun.state.value) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                ImportRun.state.value = ImportState.Failed("إذن الرسائل مش مفعل. فعّله من الإعدادات واضغط تاني")
+            } else scope.launch { ImportRun.run { p -> Importer.importInbox(ctx.applicationContext, 2000, p) } }
+        }
     }
 }
 

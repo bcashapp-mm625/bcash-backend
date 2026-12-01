@@ -128,21 +128,25 @@ object Importer {
         return bad.size
     }
 
-    suspend fun importInbox(c: Context, limit: Int = 2000): Int {
+    suspend fun importInbox(c: Context, limit: Int = 2000, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
         var n = 0
         val cur = c.contentResolver.query(
             Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date", "date_sent"), null, null, "date DESC"
         ) ?: return 0
         cur.use {
             var k = 0
+            val total = minOf(it.count, limit)
+            onProgress(0, total)
             while (it.moveToNext() && k < limit) {
                 k++
+                if (k % 25 == 0) onProgress(k, total)
                 // PDU timestamp is sent-time, NOT inbox receipt-time.
                 // Use the matching inbox sent-time column when supplied by Android.
                 val sent = it.getLong(3)
                 val sourceTime = if (sent > 0) sent else it.getLong(2)
                 if (save(c, it.getString(0) ?: "", it.getString(1) ?: "", sourceTime, it.getLong(2)) != null) n++
             }
+            onProgress(k, total)
         }
         return n
     }
