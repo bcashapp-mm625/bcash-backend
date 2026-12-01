@@ -300,8 +300,9 @@ fun Home(onLogout: () -> Unit) {
 
     val smsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) scope.launch {
-            val n = Importer.importInbox(ctx)
-            info = "تم استيراد $n عملية من الرسائل القديمة"
+            ImportRun.run { p -> Importer.importInbox(ctx.applicationContext, 2000, p) }
+            info = ImportRun.label(ImportRun.state.value)
+            refresh()
             sync()
         } else {
             smsDenied = true; showHelp = true
@@ -1079,6 +1080,7 @@ private fun SettingsTab(
             SoftBtn("📥 استيراد الرسائل", GOK, Color.White, Modifier.weight(1f)) { onImport() }
             SoftBtn(if (syncing) "..." else "🔄 مزامنة", Th.c(0xFFEEF1FF), Color(0xFF4C5FD5), Modifier.weight(1f)) { onSync() }
         }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { ImportStatus(ImportRun.state.value) }
         }
             },
             "الأدوات والتنظيم" to hs {

@@ -65,6 +65,14 @@ fun ImportGapAction(state: ImportState, onImport: () -> Unit) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (running) Color(0xFF8FBFAE) else Color(0xFF0B9E6F)).clickable(enabled = !running, onClick = onImport).padding(vertical = 11.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
             Text(if (running) "جاري القراءة..." else "📥 استورد الرسائل الناقصة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
+        ImportStatus(state)
+    }
+}
+
+/** شريط التقدم + سطر النتيجة. */
+@Composable
+fun ImportStatus(state: ImportState) {
+    Column(Modifier.fillMaxWidth()) {
         if (state is ImportState.Running) {
             Spacer(Modifier.height(6.dp))
             if (state.total > 0) LinearProgressIndicator(progress = { ImportRun.fraction(state) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF0B9E6F))
