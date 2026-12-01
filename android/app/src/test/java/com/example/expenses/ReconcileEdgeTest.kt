@@ -52,4 +52,43 @@ class ReconcileEdgeTest {
     @Test fun firstMessageNeverReportsGap() {
         assertTrue(Reconcile.gaps(listOf(t(1, "OUT", 100.0, "5", 1))).isEmpty())
     }
+
+    @Test fun twoCardsAtOneBankAreNotChainedTogether() {
+        val l = listOf(
+            t(1, "IN", 1000.0, "1000", 1, "card **** 1111", "CIB"),
+            t(2, "IN", 500.0, "500", 2, "card **** 2222", "CIB"),
+            t(3, "OUT", 100.0, "900", 3, "card **** 1111", "CIB"),
+            t(4, "OUT", 50.0, "450", 4, "card **** 2222", "CIB"))
+        assertTrue(Reconcile.gaps(l).isEmpty())
+    }
+    @Test fun realGapOnOneCardIsStillReportedWithItsAccount() {
+        val l = listOf(
+            t(1, "IN", 1000.0, "1000", 1, "card **** 1111", "CIB"),
+            t(2, "IN", 500.0, "500", 2, "card **** 2222", "CIB"),
+            t(3, "OUT", 100.0, "700", 3, "card **** 1111", "CIB"))
+        val g = Reconcile.gaps(l).single()
+        assertEquals("1111", g.account)
+        assertEquals(900.0, g.expected, 0.001)
+    }
+    @Test fun messagesWithoutDigitsBehaveAsBefore() {
+        val l = listOf(t(1, "IN", 1000.0, "1000", 1, "", "CIB"), t(3, "OUT", 100.0, "600", 3, "", "CIB"))
+        assertEquals("", Reconcile.gaps(l).single().account)
+    }
+    @Test fun accountParsing() {
+        assertEquals("1234", Reconcile.account("تم الخصم من حساب رقم ****1234 بمبلغ 50"))
+        assertEquals("5678", Reconcile.account("Card ending xx5678 purchase"))
+        assertEquals("1234", Reconcile.account("بطاقة ١٢٣٤"))
+        assertEquals("", Reconcile.account("balance 1500 on 2026"))
+        assertEquals("", Reconcile.account("حساب 123456 رصيد"))
+    }
+    @Test fun sameTimestampUsesArrivalOrder() {
+        // الرسالة الأقدم (id 1) لازم تتحسب الأول حتى لو جت تانية في القايمة
+        val l = listOf(t(2, "OUT", 200.0, "800", 5), t(1, "IN", 1000.0, "1000", 5))
+        assertTrue(Reconcile.gaps(l).isEmpty())
+    }
+
+    @Test fun hintDirection() {
+        assertEquals("غالبا فاتك صرف حوالي 300.00", Reconcile.hint(Gap("w", 1, 900.0, 600.0)))
+        assertEquals("غالبا فاتك دخل حوالي 50.00", Reconcile.hint(Gap("w", 1, 100.0, 150.0)))
+    }
 }

@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
 
-data class Gap(val wallet: String, val date: Long, val expected: Double, val actual: Double) { val diff get() = actual - expected }
+data class Gap(val wallet: String, val date: Long, val expected: Double, val actual: Double, val account: String = "") { val diff get() = actual - expected }
 
 /** مطابقة الرصيد: لكل محفظة، بنقارن الرصيد في رسالة العملية بالرصيد السابق ± المبلغ ± الرسوم. لو فيه فرق ممكن رسالة فاتتك. */
 object Reconcile {
@@ -23,16 +23,26 @@ object Reconcile {
         val t = body.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); '٫' -> '.'; '٬' -> ','; else -> it } }.joinToString("")
         return feeRx.find(t)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull() ?: 0.0
     }
+    private val acctRx = Regex("""(?:بطاقة|بطاقه|كارت|حساب|card|acct|account|a/c)[^\d\n]{0,15}(?:[*xX•]{0,12})(\d{4})(?!\d)|[*xX•]{2,}(\d{4})(?!\d)""", RegexOption.IGNORE_CASE)
+    /** آخر ٤ أرقام للحساب/الكارت لو الرسالة ذكرتهم صراحة، وإلا فاضي (نفس سلوك قبل كده). */
+    fun account(body: String): String {
+        val t = body.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); else -> it } }.joinToString("")
+        val m = acctRx.find(t) ?: return ""
+        return m.groupValues[1].ifEmpty { m.groupValues[2] }
+    }
+    /** تلميح بسيط من إشارة الفرق: الرصيد الفعلي أقل من المتوقع = غالبا صرف فاتك، وأكتر = غالبا دخل فاتك. */
+    fun hint(g: Gap): String = if (g.diff < 0) "غالبا فاتك صرف حوالي %,.2f".format(Locale.US, -g.diff) else "غالبا فاتك دخل حوالي %,.2f".format(Locale.US, g.diff)
     fun gaps(txs: List<Tx>, tol: Double = 0.51): List<Gap> {
         val out = ArrayList<Gap>()
-        txs.filter { !it.body.startsWith("[يدوي]") }.groupBy { Wallets.detect(it.sender, it.body) }.forEach { (w, l) ->
+        txs.filter { !it.body.startsWith("[يدوي]") }.groupBy { Wallets.detect(it.sender, it.body) to account(it.body) }.forEach { (key, l) ->
+            val (w, acct) = key
             var prev: Double? = null
-            l.sortedBy { it.date }.forEach { t ->
+            l.sortedWith(compareBy({ it.date }, { it.id })).forEach { t ->
                 val b = Parser.rawBalance(t.body) ?: return@forEach
                 val p = prev
                 if (p != null) {
                     val exp = if (t.type == "IN") p + t.amount else p - t.amount - fee(t.body)
-                    if (Math.abs(exp - b) > tol) out.add(Gap(w, t.date, exp, b))
+                    if (Math.abs(exp - b) > tol) out.add(Gap(w, t.date, exp, b, acct))
                 }
                 prev = b
             }
@@ -59,7 +69,7 @@ object Diag {
 @Composable
 fun ReconcileCard(list: List<Tx>) {
     val added = Wallets.added(androidx.compose.ui.platform.LocalContext.current)
-    val g = remember(list.size, added) { Reconcile.gaps(list).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet } }
+    val g = remember(list.size, added) { Reconcile.gaps(list).filter { it.wallet in added && System.currentTimeMillis() - it.date < 30L * 86400000 }.distinctBy { it.wallet to it.account } }
     val st = ImportRun.state.value
     if (g.isEmpty()) {
         if (st is ImportState.Done && ImportRun.gapWalletsBefore.isNotEmpty()) {
@@ -71,7 +81,7 @@ fun ReconcileCard(list: List<Tx>) {
     val fmt = remember { java.text.SimpleDateFormat("d/M HH:mm", Locale("ar")) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Th.c(0xFFFFF0E0)).padding(14.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("⚠ فرق في الرصيد", fontWeight = FontWeight.Bold, color = Color(0xFF9A4A00)); Spacer(Modifier.width(8.dp)); InfoDot("⚠ فرق في الرصيد", "الرصيد المسجل في رسالة مختلف عن اللي التطبيق حاسبه من العمليات. غالبا فيه رسالة ناقصة، استورد الرسائل تاني.") }
-        g.forEach { Text("${it.wallet}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ممكن رسالة فاتتك.".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)) }
+        g.forEach { Text("${it.wallet}${if (it.account.isNotEmpty()) " (حساب/كارت ****${it.account})" else ""}: المتوقع %,.2f والرسالة قالت %,.2f (فرق %,.2f) عند ${fmt.format(java.util.Date(it.date))}. ${Reconcile.hint(it)} (تقريبي، الرسوم ممكن تأثر).".format(Locale.US, it.expected, it.actual, it.diff), fontSize = 11.sp, color = Color(0xFF9A4A00)) }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         ImportGapAction(ImportRun.state.value) {
