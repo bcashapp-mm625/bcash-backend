@@ -49,6 +49,14 @@ object Tools {
         val p = maxOf(1, people); val tip = total * tipPct / 100
         return Math.round((total + tip) / p * 100) / 100.0 to Math.round(tip * 100) / 100.0
     }
+
+    /** أسماء الأصحاب من حقل نص (فاصلة أو سطر)، من غير فاضي ولا تكرار. */
+    fun friendNames(raw: String): List<String> =
+        raw.split(',', '،', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    /** دين "لي" لكل صاحب بنصيبه. مفيش اسم = مفيش دين، ومفيش مبلغ = مفيش دين. */
+    fun splitDebts(names: List<String>, per: Double, note: String, now: Long): List<Debt> =
+        if (per <= 0.0) emptyList() else names.mapIndexed { i, n -> Debt(now + i, n, per, true, 0L, false, note) }
 }
 
 @Composable
@@ -68,16 +76,22 @@ fun ToolsCard() {
         }
     }
     if (splitOpen) {
-        var tot by remember { mutableStateOf("") }; var ppl by remember { mutableStateOf("2") }; var tip by remember { mutableStateOf("0") }
+        var tot by remember { mutableStateOf("") }; var ppl by remember { mutableStateOf("2") }; var tip by remember { mutableStateOf("0") }; var fr by remember { mutableStateOf("") }
         val t = tot.toDoubleOrNull(); val n = ppl.toIntOrNull()
         AlertDialog(onDismissRequest = { splitOpen = false }, title = { Text("تقسيم فاتورة") },
             text = { Column {
                 OutlinedTextField(tot, { tot = it }, label = { Text("إجمالي الفاتورة") }, singleLine = true)
                 OutlinedTextField(ppl, { ppl = it }, label = { Text("عدد الأفراد") }, singleLine = true)
                 OutlinedTextField(tip, { tip = it }, label = { Text("إكرامية %") }, singleLine = true)
+                OutlinedTextField(fr, { fr = it }, label = { Text("أسماء الأصحاب اللي عليهم (اختياري، بفاصلة)") })
                 if (t != null && n != null && n > 0) {
                     val (per, tp) = Tools.split(t, n, tip.toDoubleOrNull() ?: 0.0)
                     Text("على كل فرد: ${"%,.2f".format(Locale.US, per)} ج (الإكرامية ${"%,.2f".format(Locale.US, tp)})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                    val names = Tools.friendNames(fr)
+                    if (names.isNotEmpty()) TextButton(onClick = {
+                        Tools.splitDebts(names, per, "تقسيم فاتورة", System.currentTimeMillis()).forEach { Debts.add(ctx, it) }
+                        android.widget.Toast.makeText(ctx, "اتسجل ${names.size} دين ليك في الديون", android.widget.Toast.LENGTH_SHORT).show(); splitOpen = false
+                    }) { Text("سجّلهم ديون ليا (${names.size})") }
                 }
             } }, confirmButton = { TextButton(onClick = { splitOpen = false }) { Text("تم") } })
     }

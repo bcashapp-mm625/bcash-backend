@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -120,20 +121,28 @@ private fun WalletChip(name: String, on: Boolean, onLong: (() -> Unit)? = null, 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun WalletChip0(text: String, onLong: () -> Unit, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Th.c(0xFFFFF4DB)).combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 14.dp, vertical = 7.dp)) { Text(text, color = INK, fontSize = 12.sp) }
+    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(Th.c(0xFFFFF4DB)).tapOrHold(onLong, onClick).padding(horizontal = 14.dp, vertical = 7.dp)) { Text(text, color = INK, fontSize = 12.sp) }
 }
 
 @Composable
-private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
+internal fun TabItem(icon: String, label: String, on: Boolean, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).tap(role = androidx.compose.ui.semantics.Role.Tab, selected = on, onClick = onClick).padding(horizontal = 8.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(icon, fontSize = 19.sp)
+        Text(label, fontSize = 10.sp, color = if (on) GOK else Color(0xFF8AA19B), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+    }
+}
+
+@Composable
+internal fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) GOK else Th.card)
-            .border(1.dp, if (on) GOK else Th.c(0xFFDCE8E4), RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp)
+            .border(1.dp, if (on) GOK else Th.c(0xFFDCE8E4), RoundedCornerShape(20.dp)).tap(selected = on, onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp)
     ) { Text(text, color = if (on) Color.White else INK, fontSize = 12.sp) }
 }
 
 @Composable
-private fun SoftBtn(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(14.dp)).background(bg).clickable(onClick = onClick).padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+internal fun SoftBtn(text: String, bg: Color, fg: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(bg).tap(onClick = onClick).padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
         Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     }
 }
@@ -143,7 +152,7 @@ private fun noInternal(l: List<Tx>): List<Tx> { val e = exclIds(); return if (e.
 
 @Composable
 private fun StatCard(title: String, value: String, color: Color, modifier: Modifier, info: String = "", onClick: (() -> Unit)? = null) {
-    Column(modifier.shadow(6.dp, RoundedCornerShape(18.dp), ambientColor = GOK.copy(alpha = .2f)).clip(RoundedCornerShape(18.dp)).background(Th.card).clickable(enabled = onClick != null) { onClick?.invoke() }.padding(12.dp)) {
+    Column(modifier.shadow(6.dp, RoundedCornerShape(18.dp), ambientColor = GOK.copy(alpha = .2f)).clip(RoundedCornerShape(18.dp)).background(Th.card).tap(enabled = onClick != null) { onClick?.invoke() }.padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Text(title, fontSize = 11.sp, color = MUTED, modifier = Modifier.weight(1f)); if (info.isNotBlank()) InfoDot(title.drop(2), info) }
         Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = color, maxLines = 1)
     }
@@ -404,10 +413,7 @@ fun Home(onLogout: () -> Unit) {
             ) {
                 items.forEachIndexed { i, (ic, tx) ->
                     if (i == 3 && !subsOn) return@forEachIndexed
-                    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { tab = i; selMode = false; selected.clear() }.padding(horizontal = 8.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(ic, fontSize = 19.sp)
-                        Text(tx, fontSize = 10.sp, color = if (tab == i) GOK else Color(0xFF8AA19B), fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
-                    }
+                    TabItem(ic, tx, tab == i) { tab = i; selMode = false; selected.clear() }
                 }
             }
         }
@@ -865,6 +871,20 @@ private fun DetailScreen(t: Tx, income: Double, expense: Double, onBack: () -> U
                 OutlinedTextField(newTag, { newTag = it }, placeholder = { Text("وسم جديد") }, singleLine = true, modifier = Modifier.weight(1f))
                 TextButton(enabled = newTag.isNotBlank(), onClick = { tags = (tags + newTag.trim().removePrefix("#")).distinct(); newTag = "" }) { Text("➕") }
             }
+            var rcpt by remember(t.id) { mutableStateOf(Receipts.bitmap(mc, t)) }
+            val rpick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null) {
+                    val ok = Receipts.save(mc, t) { mc.contentResolver.openInputStream(uri) }
+                    if (ok) rcpt = Receipts.bitmap(mc, t) else android.widget.Toast.makeText(mc, "الملف ده مش صورة صالحة", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            Text("📎 صورة الإيصال", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = INK, modifier = Modifier.padding(top = 10.dp))
+            rcpt?.let { b -> androidx.compose.foundation.Image(b.asImageBitmap(), contentDescription = "صورة إيصال العملية", modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp))) }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(if (rcpt == null) "➕ ضيف صورة" else "🔄 غيّر الصورة", false) { rpick.launch("image/*") }
+                if (rcpt != null) Pill("🗑 امسح الصورة", false) { Receipts.remove(mc, t); rcpt = null }
+            }
+            Text("الصورة بتتحفظ على موبايلك بس، مبتتبعتش لأي مكان.", fontSize = 10.sp, color = MUTED, modifier = Modifier.padding(top = 4.dp))
             SoftBtn("💾 حفظ", GOK, Color.White, Modifier.fillMaxWidth().padding(top = 6.dp)) { TxMeta.set(mc, t, note, tags); android.widget.Toast.makeText(mc, "اتحفظ", android.widget.Toast.LENGTH_SHORT).show() }
         }
         Column(Modifier.offset(y = (-40).dp)) {
