@@ -115,10 +115,10 @@ internal fun SplitBillBody(tot0: String, ppl0: String, tip0: String, fr0: String
     var tot by remember { mutableStateOf(tot0) }; var ppl by remember { mutableStateOf(ppl0) }; var tip by remember { mutableStateOf(tip0) }; var fr by remember { mutableStateOf(fr0) }
     val t = tot.toDoubleOrNull(); val n = ppl.toIntOrNull()
     Column {
-        OutlinedTextField(tot, { tot = it }, label = { Text("إجمالي الفاتورة") }, singleLine = true)
-        OutlinedTextField(ppl, { ppl = it }, label = { Text("عدد الأفراد") }, singleLine = true)
-        OutlinedTextField(tip, { tip = it }, label = { Text("إكرامية %") }, singleLine = true)
-        OutlinedTextField(fr, { fr = it }, label = { Text("أسماء الأصحاب (اختياري)") }, placeholder = { Text("مثال: أحمد، منى") })
+        OutlinedTextField(tot, { tot = it }, label = { Text("إجمالي الفاتورة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(ppl, { ppl = it }, label = { Text("عدد الأفراد") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(tip, { tip = it }, label = { Text("إكرامية %") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(fr, { fr = it }, label = { Text("أسماء الأصحاب (اختياري)") }, placeholder = { Text("مثال: أحمد، منى") }, modifier = Modifier.fillMaxWidth())
         if (t != null && n != null && n > 0) {
             val (per, tp) = Tools.split(t, n, tip.toDoubleOrNull() ?: 0.0)
             Text("على كل فرد: ${"%,.2f".format(Locale.US, per)} ج (الإكرامية ${"%,.2f".format(Locale.US, tp)})", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
