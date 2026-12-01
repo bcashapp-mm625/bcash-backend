@@ -73,8 +73,12 @@ object Importer {
         return 0
     }
 
+    /** A transaction-like message the parser can't read goes to user review; it must not move the balance before the user decides. */
+    fun mayRecordBalance(body: String): Boolean =
+        Parser.parse(body) != null || !(Classifier.classify(body) == Kind.TRANSACTION || Classifier.needsReview(body))
+
     private suspend fun saveInner(c: Context, sender: String, body: String, date: Long): Tx? {
-        balance(c, sender, body, date)
+        if (mayRecordBalance(body)) balance(c, sender, body, date)
         val p = Parser.parse(body)
         if (p == null) {
             val lk = Learn.lookup(c, sender, body)

@@ -30,3 +30,23 @@ class DupReviewTest {
         assertTrue(DupReview.pendingOf(listOf(tx(1, 0), tx(2, 60_000L, 251.0)), emptySet(), emptySet()).isEmpty())
     }
 }
+
+class DupReviewSafetyTest {
+    @Test fun corruptStoredIdsAreIgnored() {
+        assertEquals(setOf(5L), DupReview.parseIds(setOf("5", "abc", "", "1.5")))
+        assertTrue(DupReview.parseIds(null).isEmpty())
+    }
+    @Test fun excludedRowEchoCannotReenterMerge() {
+        val a = Tx(id = 1, amount = 250.0, type = "OUT", party = "p", sender = "S", body = "b", date = 0)
+        val b = a.copy(id = 2, date = 60_000L)
+        val visible = listOf(a)
+        val echo = Api.RTx(seq = 9, amount = 250.0, type = "OUT", party = "p", sender = "S", ts = 60_000L, phone = "", cid = Api.cid(b))
+        assertEquals(1, SourceMerge.merge(visible, listOf(echo), listOf(a, b)).size)
+        // after undo the row is visible again and still not duplicated by its echo
+        assertEquals(2, SourceMerge.merge(listOf(a, b), listOf(echo), listOf(a, b)).size)
+    }
+    @Test fun uncertainMessageDoesNotRecordBalance() {
+        assertFalse(Importer.mayRecordBalance("تم خصم مبلغ من حسابك رصيدك 1000 جنيه"))
+        assertTrue(Importer.mayRecordBalance("رصيدك الحالي 1000 جنيه"))
+    }
+}

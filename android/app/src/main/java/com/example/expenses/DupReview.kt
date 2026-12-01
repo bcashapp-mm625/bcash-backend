@@ -23,12 +23,14 @@ import java.util.*
 object DupReview {
     val tick = mutableStateOf(0)
     private fun sp(c: Context) = c.getSharedPreferences("bcash_dupreview", Context.MODE_PRIVATE)
-    fun excluded(c: Context): Set<Long> = sp(c).getStringSet("x", emptySet())!!.mapNotNull { it.toLongOrNull() }.toSet()
-    private fun keptKeys(c: Context): Set<String> = sp(c).getStringSet("k", emptySet())!!
+    /** Corrupt or wrong-typed stored state is ignored (fail open: nothing hidden), never crashes and never touches tx rows. */
+    fun parseIds(raw: Set<String>?): Set<Long> = raw.orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    fun excluded(c: Context): Set<Long> = runCatching { parseIds(sp(c).getStringSet("x", emptySet())) }.getOrDefault(emptySet())
+    private fun keptKeys(c: Context): Set<String> = runCatching { sp(c).getStringSet("k", emptySet())!!.toSet() }.getOrDefault(emptySet())
     fun key(a: Tx, b: Tx) = minOf(a.id, b.id).toString() + "-" + maxOf(a.id, b.id)
 
-    @Synchronized fun exclude(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) + id.toString()).apply(); tick.value++ }
-    @Synchronized fun restore(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(sp(c).getStringSet("x", emptySet())!!) - id.toString()).apply(); tick.value++ }
+    @Synchronized fun exclude(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(excluded(c).map { it.toString() }) + id.toString()).apply(); tick.value++ }
+    @Synchronized fun restore(c: Context, id: Long) { sp(c).edit().putStringSet("x", HashSet(excluded(c).map { it.toString() }) - id.toString()).apply(); tick.value++ }
     @Synchronized fun keepBoth(c: Context, a: Tx, b: Tx) { sp(c).edit().putStringSet("k", HashSet(keptKeys(c)) + key(a, b)).apply() }
 
     /** Rows that count in totals: everything except rows the user explicitly excluded. */
@@ -50,9 +52,9 @@ object SyncStatus {
     fun unsynced(c: Context, list: List<Tx>): Int { val m = sp(c).getLong("max", -1L); return if (lastAt(c) == 0L) list.size else list.count { it.id > m } }
     fun line(c: Context, list: List<Tx>): String {
         val t = lastAt(c)
-        if (t == 0L) return "لسه مفيش مزامنة ناجحة على الموبايل ده. العمليات (${list.size}) محفوظة عليه بس."
+        if (t == 0L) return "لسه مفيش رفع خلص من غير خطأ على الموبايل ده. العمليات (${list.size}) محفوظة عليه."
         val n = unsynced(c, list)
-        return "آخر مزامنة ناجحة: " + SimpleDateFormat("d/M HH:mm", Locale("ar", "EG")).format(Date(t)) + (if (n > 0) " • $n عملية اتضافت بعدها وعلى الموبايل بس" else " • مفيش عمليات معلّقة")
+        return "آخر مرة الرفع خلص من غير خطأ: " + SimpleDateFormat("d/M HH:mm", Locale("ar", "EG")).format(Date(t)) + (if (n > 0) " • $n عملية اتسجلت بعدها (ده عدّ محلي، مش تأكيد من السيرفر)" else " • مفيش عمليات اتسجلت بعدها (مش تأكيد من السيرفر)")
     }
 }
 

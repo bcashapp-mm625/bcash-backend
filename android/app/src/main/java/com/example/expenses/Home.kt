@@ -233,7 +233,7 @@ fun Home(onLogout: () -> Unit) {
     }
     val ownPhone = Prefs.phone(ctx)
 
-    val merged = remember(localAll, others) { SourceMerge.merge(localAll, others) }
+    val merged = remember(localAll, others, rawAll) { SourceMerge.merge(localAll, others, if (Demo.on.value) localAll else rawAll) }
     val addedW = Wallets.added(ctx)
     val inScope = merged.filter { t ->
         (showOld && oldAllowed || t.date >= installTs) &&
