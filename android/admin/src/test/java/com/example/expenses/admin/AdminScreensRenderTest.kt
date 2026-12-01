@@ -86,29 +86,29 @@ class AdminScreensRenderTest {
     }
 
     @Test fun renderRulesReviewActiveWithRollback() {
-        show(2700) {
+        show(2860) {
             RulesReviewContent(
                 s = ReviewState(rules = rules, hash = "abc", totalSamples = 120, active = ActiveSet(3, "2026-12-01T10:00:00Z", "admin@bcash.app", 3), hasPrevious = true, loading = false),
                 reviewed = false, busy = false, note = "",
                 onReviewed = {}, onActivate = {}, onReject = {}, onRollback = {}
             )
         }
-        shot("s1b-rules-review-active", 2700)
+        shot("s1b-rules-review-active", 2860)
     }
 
     @Test fun renderTypedFlags() {
         // الافتراضيات: قواعد القراءة مقفولة، كل ١٥ ثانية، القديمة مسموح بيها، أسماء الأطراف مقفولة
-        show(2700) {
+        show(2860) {
             TypedFlagsContent(f = TypedFlags(false, 15, 15, 300, oldTxAllowed = true, partyNames = false), busy = false, msg = "", onChange = {}, onSave = {})
         }
-        shot("s2-typed-flags", 2700)
+        shot("s2-typed-flags", 2860)
     }
 
     @Test fun renderTypedFlagsBothNewSwitchesFlipped() {
         // الحالة التانية: الأدمن قافل إظهار القديمة وسامح بأسماء الأطراف
-        show(2700) {
+        show(2860) {
             TypedFlagsContent(f = TypedFlags(true, 60, 15, 300, oldTxAllowed = false, partyNames = true), busy = false, msg = "اتحفظ", onChange = {}, onSave = {})
         }
-        shot("s2b-typed-flags-flipped", 2700)
+        shot("s2b-typed-flags-flipped", 2860)
     }
 }
