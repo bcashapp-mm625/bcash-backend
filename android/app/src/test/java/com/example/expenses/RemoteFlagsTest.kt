@@ -30,7 +30,13 @@ class RemoteFlagsTest {
         val c = RemoteFlags.parse(mapOf("delete_everything" to "1", "paywall_off" to "true", "sms_share" to "on"))
         assertFalse(c.parserRulesEnabled)
         assertEquals(RemoteFlags.MIN_FEED_SEC, c.feedIntervalSec)
-        assertEquals(listOf("parser_rules_enabled", "feed_interval_sec"), RemoteFlags.SUPPORTED_KEYS)
+        assertEquals(
+            listOf("parser_rules_enabled", "feed_interval_sec", "old_tx_allowed", "parser_party_names"),
+            RemoteFlags.SUPPORTED_KEYS
+        )
+        // الافتراضيات: عمليات قديمة مسموح بيها (والإظهار نفسه مقفول)، وأسماء الأطراف مقفولة
+        assertTrue(c.oldTxAllowed)
+        assertFalse(c.partyNames)
     }
 
     @Test fun parserRulesFlagDefaultsOffAndAcceptsOnlyExplicitTruthy() {
