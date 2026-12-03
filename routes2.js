@@ -217,7 +217,8 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     const tx = await pool.query("select to_char(g::date,'MM-DD') d, count(t.seq)::int n from generate_series(now()::date-13, now()::date, interval '1 day') g left join transactions t on t.ts::date=g::date group by g order by g");
     const x = await pool.query("select count(*) filter (where sub_until > now() and sub_until < now()+interval '7 days')::int expiring7, count(*) filter (where sub_until is not null and sub_until <= now())::int expired, count(*) filter (where created_at > now()-interval '30 days')::int new30 from users");
     const tt = await pool.query("select count(*) filter (where ts::date = now()::date)::int tx_today, count(*)::int tx_total from transactions");
-    res.json({ ...t.rows[0], ...x.rows[0], ...tt.rows[0], devices: w.rows[0].devices, users_by_day: d.rows, tx_by_day: tx.rows });
+    const act = await pool.query("select count(distinct user_id) filter (where created_at > now()-interval '1 day')::int active1, count(distinct user_id) filter (where created_at > now()-interval '7 days')::int active7, count(distinct user_id) filter (where created_at > now()-interval '30 days')::int active30 from transactions where created_at > now()-interval '30 days'");
+    res.json({ ...t.rows[0], ...x.rows[0], ...tt.rows[0], ...act.rows[0], devices: w.rows[0].devices, users_by_day: d.rows, tx_by_day: tx.rows });
   }));
 
   // ----- in-app update -----

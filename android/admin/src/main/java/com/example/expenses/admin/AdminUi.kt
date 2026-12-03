@@ -267,6 +267,13 @@ fun AdminHome(onLogout: () -> Unit) {
                         Stat("جدد (30 يوم)", (st?.new30 ?: 0).toString(), MINT, Modifier.weight(1f))
                         Stat("عمليات النهارده", (st?.txToday ?: 0).toString(), Color(0xFF6EA8FF), Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Stat("نشطين النهارده", (st?.active1 ?: 0).toString(), MINT, Modifier.weight(1f))
+                        Stat("نشطين (7 أيام)", (st?.active7 ?: 0).toString(), MINT, Modifier.weight(1f))
+                        Stat("نشطين (30 يوم)", (st?.active30 ?: 0).toString(), MINT, Modifier.weight(1f))
+                    }
+                    Text("النشط = مستخدم رفع عمليات للسيرفر في الفترة دي. مش بيعد اللي فاتح التطبيق بس.", color = MUTED, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                     }
                         },
                         "رسوم بيانية" to ahs {

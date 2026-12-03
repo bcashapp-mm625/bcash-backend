@@ -145,11 +145,11 @@ object Api {
     fun deletePlan(c: Context, id: Int) { call(c, "/api/v1/admin/plans/$id", "DELETE", null, tk(c)) }
     fun grantSub(c: Context, userId: String, days: Int): String = call(c, "/api/v1/admin/users/$userId/subscription", "POST", JSONObject().put("days", days), tk(c)).optString("sub_until")
 
-    data class Stats(val total: Int, val new7: Int, val subs: Int, val blocked: Int, val devices: Int, val usersByDay: List<Pair<String, Int>>, val txByDay: List<Pair<String, Int>>, val expiring7: Int = 0, val expired: Int = 0, val new30: Int = 0, val txToday: Int = 0)
+    data class Stats(val total: Int, val new7: Int, val subs: Int, val blocked: Int, val devices: Int, val usersByDay: List<Pair<String, Int>>, val txByDay: List<Pair<String, Int>>, val expiring7: Int = 0, val expired: Int = 0, val new30: Int = 0, val txToday: Int = 0, val active1: Int = 0, val active7: Int = 0, val active30: Int = 0)
     fun stats(c: Context): Stats {
         val o = call(c, "/api/v1/admin/stats", "GET", null, tk(c))
         fun arr(k: String) = (o.optJSONArray(k) ?: org.json.JSONArray()).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { x -> x.optString("d") to x.optInt("n") } } }
-        return Stats(o.optInt("total"), o.optInt("new7"), o.optInt("subs"), o.optInt("blocked"), o.optInt("devices"), arr("users_by_day"), arr("tx_by_day"), o.optInt("expiring7"), o.optInt("expired"), o.optInt("new30"), o.optInt("tx_today"))
+        return Stats(o.optInt("total"), o.optInt("new7"), o.optInt("subs"), o.optInt("blocked"), o.optInt("devices"), arr("users_by_day"), arr("tx_by_day"), o.optInt("expiring7"), o.optInt("expired"), o.optInt("new30"), o.optInt("tx_today"), o.optInt("active1"), o.optInt("active7"), o.optInt("active30"))
     }
 
     data class Thread(val id: String, val email: String, val name: String, val last: String, val lastAt: String, val fromAdmin: Boolean)
