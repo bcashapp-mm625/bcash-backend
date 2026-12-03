@@ -143,4 +143,34 @@ class AdminScreensRenderTest {
         File(out, "admin-notes-window.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         File(out, "measure-admin.txt").writeText("w=${v.width} h=${v.height} density=${rule.activity.resources.displayMetrics.density}\n")
     }
+
+    @Test fun tagFilterLogic() {
+        val m = mapOf("1" to listOf("VIP", "beta"), "2" to listOf("vip"), "3" to listOf("beta"))
+        org.junit.Assert.assertTrue(matchesUser("a@x.com", m["1"]!!, "", "vip"))
+        org.junit.Assert.assertTrue(matchesUser("b@x.com", m["2"]!!, "", "VIP"))
+        org.junit.Assert.assertFalse(matchesUser("c@x.com", m["3"]!!, "", "vip"))
+        org.junit.Assert.assertTrue("search by #tag", matchesUser("c@x.com", m["3"]!!, "#bet", ""))
+        org.junit.Assert.assertTrue("email search still works", matchesUser("zed@x.com", emptyList(), "ZED", ""))
+        org.junit.Assert.assertFalse(matchesUser("zed@x.com", emptyList(), "zed", "vip"))
+        org.junit.Assert.assertEquals(listOf("VIP", "beta"), allTags(m).let { l -> listOf(l.first { it.equals("vip", true) }, l.first { it == "beta" }) })
+        org.junit.Assert.assertEquals(2, allTags(m).size)
+    }
+
+    @Test fun renderTagFilterRow() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w390dp-h900dp-xxhdpi")
+        rule.setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF3DDC97), surface = Color(0xFF0E1726), background = Color(0xFF0E1726), onSurface = Color.White)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF0E1726)) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Column(Modifier.padding(16.dp)) { TagFilterRow(listOf("VIP", "beta", "support"), "beta") {} }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).also { it.drawColor(android.graphics.Color.WHITE); v.draw(it) }
+        File(out, "admin-tagrow.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }

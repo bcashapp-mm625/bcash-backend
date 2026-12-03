@@ -1,6 +1,7 @@
 package com.example.expenses.admin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -19,6 +20,21 @@ import kotlinx.coroutines.withContext
 /** "vip, beta" أو بفاصلة عربية أو سطر جديد -> قايمة وسوم من غير # ولا تكرار. السيرفر بيعمل نفس التنضيف. */
 internal fun parseTags(raw: String): List<String> =
     raw.split(',', '،', '\n').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinctBy { it }.take(12)
+
+/** المستخدم بيظهر لو البحث (إيميل) بيطابقه، ولو فيه وسم مختار لازم يكون عنده الوسم ده. */
+internal fun matchesUser(email: String, tags: List<String>, q: String, tag: String): Boolean =
+    (q.isBlank() || email.contains(q.trim(), true) || tags.any { it.contains(q.trim().removePrefix("#"), true) }) && (tag.isEmpty() || tags.any { it.equals(tag, true) })
+
+internal fun allTags(map: Map<String, List<String>>): List<String> =
+    map.values.flatten().groupingBy { it.lowercase() }.eachCount().entries.sortedByDescending { it.value }.map { e -> map.values.flatten().first { it.lowercase() == e.key } }.take(15)
+
+@Composable
+internal fun TagFilterRow(tags: List<String>, selected: String, onPick: (String) -> Unit) {
+    if (tags.isEmpty()) return
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        tags.forEach { t -> FilterChip(selected = selected.equals(t, true), onClick = { onPick(if (selected.equals(t, true)) "" else t) }, label = { Text("#$t", fontSize = 11.sp) }) }
+    }
+}
 
 @Composable
 internal fun UserNotesCard(tags0: String, note0: String, status: String, onSave: (List<String>, String) -> Unit) {

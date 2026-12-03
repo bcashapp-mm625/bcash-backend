@@ -163,6 +163,11 @@ object Api {
         return (0 until a.length()).map { a.getJSONObject(it).let { o -> Msg(o.getLong("id"), o.getBoolean("from_admin"), o.getString("body")) } }
     }
     fun sendMsg(c: Context, uid: String, body: String) { call(c, "/api/v1/admin/support/$uid", "POST", JSONObject().put("body", body), tk(c)) }
+    /** وسوم كل المستخدمين مرة واحدة للفلترة. لو فشل بنرجع فاضي ومبنعطّلش القايمة. */
+    fun userTags(c: Context): Map<String, List<String>> {
+        val o = call(c, "/api/v1/admin/user-tags", "GET", null, tk(c)).optJSONObject("tags") ?: return emptyMap()
+        return o.keys().asSequence().associateWith { k -> val a = o.getJSONArray(k); (0 until a.length()).map { a.getString(it) } }
+    }
     /** وسوم وملاحظة داخلية للمستخدم. الأدمن بس بيشوفها، مبتروحش لتطبيق المستخدم. */
     fun userNotes(c: Context, id: String): Pair<List<String>, String> {
         val o = call(c, "/api/v1/admin/users/$id/notes", "GET", null, tk(c))

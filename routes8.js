@@ -35,6 +35,16 @@ module.exports = function (app, { pool, auth, adminOnly, apiLimiter }) {
     res.json({ ok: true, tags, note });
   }));
 
+  // tags of all users in one call, for list filters. Never breaks the users list: failure returns an empty map.
+  app.get('/api/v1/admin/user-tags', apiLimiter, auth, adminOnly, wrap(async (req, res) => {
+    const ok = await ensure().then(() => true, () => false);
+    if (!ok) return res.json({ tags: {} });
+    const r = await pool.query("select user_id, tags from admin_user_notes limit 20000");
+    const tags = {};
+    r.rows.forEach(x => { if (Array.isArray(x.tags) && x.tags.length) tags[x.user_id] = x.tags; });
+    res.json({ tags });
+  }));
+
   // CSV cells starting with = + - @ are prefixed so Excel does not run them as formulas.
   const cell = v => { let s = v === null || v === undefined ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   app.post('/api/v1/admin/users/export', apiLimiter, auth, adminOnly, wrap(async (req, res) => {

@@ -72,6 +72,8 @@ fun AdminHome(onLogout: () -> Unit) {
     var msg by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
+    var tagMap by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var tagSel by remember { mutableStateOf("") }
     var upd by remember { mutableStateOf<Api.Upd?>(null) }
     var detail by remember { mutableStateOf<Detail?>(null) }
     var plans by remember { mutableStateOf(Api.Plans(false, emptyList())) }
@@ -90,6 +92,7 @@ fun AdminHome(onLogout: () -> Unit) {
             busy = true
             val r = withContext(Dispatchers.IO) { runCatching { Api.users(ctx) } }
             r.onSuccess { l -> users.clear(); users.addAll(l) }.onFailure { msg = it.message ?: "خطأ" }
+            withContext(Dispatchers.IO) { runCatching { Api.userTags(ctx) } }.onSuccess { tagMap = it }
             withContext(Dispatchers.IO) { runCatching { Api.plans(ctx) } }.onSuccess { plans = it }
             withContext(Dispatchers.IO) { runCatching { Api.stats(ctx) } }.onSuccess { stats = it }
             busy = false
@@ -141,14 +144,16 @@ fun AdminHome(onLogout: () -> Unit) {
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("المستخدمين (${users.size})", color = Color.White, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)); AInfo("المستخدمين", "كل الحسابات المسجلة. الأرقام جنب كل مستخدم (دخل/صرف/عمليات) من بياناته المرفوعة. المفتاح بيوقف الحساب أو يفعّله. اضغط على المستخدم لفتح تفاصيله.") ; Spacer(Modifier.weight(1f)); TextButton(onClick = { scope.launch { val r = withContext(Dispatchers.IO) { runCatching { shareUsersCsv(ctx, Api.exportUsersCsv(ctx)) } }; r.onFailure { msg = it.message ?: "خطأ" } } }) { Text("⬇ CSV") } }
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(q, { q = it }, placeholder = { Text("ابحث بالإيميل") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+                    TagFilterRow(allTags(tagMap), tagSel) { tagSel = it }
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                        items(users.filter { q.isBlank() || it.email.contains(q.trim(), true) }, key = { it.id }) { u ->
+                        items(users.filter { matchesUser(it.email, tagMap[it.id] ?: emptyList(), q, tagSel) }, key = { it.id }) { u ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(CARD).clickable { openDetail(u) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(u.email); Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(u.email, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     Text("دخل ${"%,.0f".format(u.income)} · صرف ${"%,.0f".format(u.expense)} · ${u.count} عملية", color = MUTED, fontSize = 11.sp)
+                                    (tagMap[u.id] ?: emptyList()).let { tg -> if (tg.isNotEmpty()) Text(tg.joinToString(" ") { "#$it" }, color = MINT, fontSize = 10.sp) }
                                 }
                                 Switch(checked = !u.blocked, onCheckedChange = { on ->
                                     scope.launch {
