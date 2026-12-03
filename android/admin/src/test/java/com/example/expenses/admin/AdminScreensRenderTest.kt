@@ -154,6 +154,7 @@ class AdminScreensRenderTest {
         org.junit.Assert.assertFalse(matchesUser("zed@x.com", emptyList(), "zed", "vip"))
         org.junit.Assert.assertEquals(listOf("VIP", "beta"), allTags(m).let { l -> listOf(l.first { it.equals("vip", true) }, l.first { it == "beta" }) })
         org.junit.Assert.assertEquals(2, allTags(m).size)
+        org.junit.Assert.assertEquals("\u2066#VIP\u2069", tagLabel("VIP"))
     }
 
     @Test fun renderTagFilterRow() {

@@ -84,7 +84,7 @@ async function adminLoginGate(userId, req, res) {
   return true;
 }
 
-const BUILD = '1.101.0';
+const BUILD = '1.103.0';
 app.get('/health', async (_req, res) => {
   // build: بصمة بسيطة من كود السيرفر نفسه، بتخلّي التحقق من إن النسخة الجديدة اتنشرت ممكن من غير تسجيل دخول
   try { await pool.query('select 1'); res.json({ ok: true, ts: Date.now(), build: BUILD }); }

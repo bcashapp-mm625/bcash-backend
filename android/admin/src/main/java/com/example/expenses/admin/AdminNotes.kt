@@ -25,6 +25,9 @@ internal fun parseTags(raw: String): List<String> =
 internal fun matchesUser(email: String, tags: List<String>, q: String, tag: String): Boolean =
     (q.isBlank() || email.contains(q.trim(), true) || tags.any { it.contains(q.trim().removePrefix("#"), true) }) && (tag.isEmpty() || tags.any { it.equals(tag, true) })
 
+/** الوسم بيتكتب إنجليزي جوه جملة عربية، فبنعزله LTR عشان الـ # يفضل قبل الكلمة مش بعدها. */
+internal fun tagLabel(t: String) = "\u2066#$t\u2069"
+
 internal fun allTags(map: Map<String, List<String>>): List<String> =
     map.values.flatten().groupingBy { it.lowercase() }.eachCount().entries.sortedByDescending { it.value }.map { e -> map.values.flatten().first { it.lowercase() == e.key } }.take(15)
 
@@ -32,7 +35,7 @@ internal fun allTags(map: Map<String, List<String>>): List<String> =
 internal fun TagFilterRow(tags: List<String>, selected: String, onPick: (String) -> Unit) {
     if (tags.isEmpty()) return
     androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        tags.forEach { t -> FilterChip(selected = selected.equals(t, true), onClick = { onPick(if (selected.equals(t, true)) "" else t) }, label = { Text("#$t", fontSize = 11.sp) }) }
+        tags.forEach { t -> FilterChip(selected = selected.equals(t, true), onClick = { onPick(if (selected.equals(t, true)) "" else t) }, label = { Text(tagLabel(t), fontSize = 11.sp) }) }
     }
 }
 

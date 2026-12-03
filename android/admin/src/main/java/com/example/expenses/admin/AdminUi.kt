@@ -153,7 +153,7 @@ fun AdminHome(onLogout: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(u.email, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     Text("دخل ${"%,.0f".format(u.income)} · صرف ${"%,.0f".format(u.expense)} · ${u.count} عملية", color = MUTED, fontSize = 11.sp)
-                                    (tagMap[u.id] ?: emptyList()).let { tg -> if (tg.isNotEmpty()) Text(tg.joinToString(" ") { "#$it" }, color = MINT, fontSize = 10.sp) }
+                                    (tagMap[u.id] ?: emptyList()).let { tg -> if (tg.isNotEmpty()) Text(tg.joinToString("  ") { tagLabel(it) }, color = MINT, fontSize = 10.sp) }
                                 }
                                 Switch(checked = !u.blocked, onCheckedChange = { on ->
                                     scope.launch {
